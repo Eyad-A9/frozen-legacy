@@ -2628,7 +2628,13 @@ function toast(msg, ms = 3200) {
   toastTimer = setTimeout(() => elToast.classList.remove('show'), ms);
 }
 
+let audioUnlocked = false;
 function ensureAudio() {
+  try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') {
+      navigator.audioSession.type = 'playback'; // iOS 17+ bypasses physical silent switch
+    }
+  } catch (_) {}
   if (!audioCtx) {
     const AC = window.AudioContext || window.webkitAudioContext;
     audioCtx = new AC();
@@ -2639,6 +2645,15 @@ function ensureAudio() {
       recDest = audioCtx.createMediaStreamDestination();
       masterGain.connect(recDest);
     }
+  }
+  if (!audioUnlocked) {
+    try {
+      // Synchronous 1-sample silent buffer unlock required by iOS Safari / mobile browsers
+      const b = audioCtx.createBuffer(1, 1, 22050);
+      const s = audioCtx.createBufferSource();
+      s.buffer = b; s.connect(audioCtx.destination); s.start(0);
+      audioUnlocked = true;
+    } catch (_) {}
   }
   return audioCtx.state === 'suspended' ? audioCtx.resume() : Promise.resolve();
 }
@@ -2653,10 +2668,15 @@ let audioToken = 0;
 function startAudioAt(t) {
   const tok = ++audioToken;
   stopAudioNodes();
-  ensureAudio().then(() => {
-    if (tok !== audioToken || !playing) return;
+  const p = ensureAudio();
+  if (audioCtx && audioCtx.state === 'running') {
     activeNodes = scheduleScore(audioCtx, masterGain, audioCtx.currentTime + .03, t);
-  }).catch(err => toast('Audio error: ' + err.message, 4000));
+  } else {
+    p.then(() => {
+      if (tok !== audioToken || !playing) return;
+      activeNodes = scheduleScore(audioCtx, masterGain, audioCtx.currentTime + .03, t);
+    }).catch(err => toast('Audio error: ' + err.message, 4000));
+  }
 }
 
 /* ---- Subtitle & Chapter Slate Drawing ---- */
