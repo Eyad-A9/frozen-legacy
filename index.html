@@ -1,0 +1,3011 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FROZEN LEGACY — Animated Adaptation</title>
+<style>
+  :root{
+    --void:#040506; --slate1:#12171b; --slate2:#1b2228; --slate3:#28323a;
+    --frost:#8d9aa4; --ash:#b7bfc4; --bone:#e9e5da; --amber:#c4904a;
+    --ui:"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif;
+    --mono:"Cascadia Mono","Consolas","SF Mono",Menlo,monospace;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--void);color:var(--bone);font-family:var(--ui);overflow:hidden}
+  #app{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#000}
+  #frame{position:relative;aspect-ratio:16/9;width:min(100vw,calc(100vh*16/9));background:#000;overflow:hidden;user-select:none}
+  #stage{position:absolute;inset:0;width:100%;height:100%;display:block;background:#000}
+  #frame.idle{cursor:none}
+
+  /* ---------- gate ---------- */
+  #gate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;
+        background:radial-gradient(ellipse at 50% 55%,rgba(27,34,40,.55),rgba(4,5,6,.96) 70%);z-index:20;transition:opacity 1.2s ease}
+  #gate.gone{opacity:0;pointer-events:none}
+  .g-kicker{font:400 11px/1 var(--mono);letter-spacing:.5em;color:var(--frost);opacity:.75}
+  .g-title{font:200 clamp(28px,4.4vw,62px)/1 "Bahnschrift","Segoe UI Light","Segoe UI",sans-serif;letter-spacing:.42em;padding-left:.42em;color:var(--bone)}
+  .g-rule{width:120px;height:1px;background:linear-gradient(90deg,transparent,var(--ash),transparent);opacity:.6}
+  .g-sub{font:300 13px/1.6 var(--ui);letter-spacing:.18em;color:var(--ash);opacity:.8;text-align:center}
+  #begin{margin-top:14px;background:transparent;border:1px solid rgba(233,229,218,.35);color:var(--bone);font:400 12px/1 var(--mono);
+         letter-spacing:.42em;padding:14px 26px 14px 32px;cursor:pointer;transition:all .4s ease}
+  #begin:hover{border-color:rgba(233,229,218,.8);background:rgba(233,229,218,.05)}
+  .g-note{font:400 10px/1 var(--mono);letter-spacing:.32em;color:var(--frost);opacity:.55;margin-top:6px}
+
+  /* ---------- controls ---------- */
+  #hud{position:absolute;left:0;right:0;bottom:0;z-index:10;padding:28px 22px 14px;
+       background:linear-gradient(0deg,rgba(4,5,6,.88),rgba(4,5,6,.55) 55%,transparent);transition:opacity .6s ease}
+  #frame.idle #hud{opacity:0}
+  #frame.rec #hud,#frame.rec #chapterLabel{opacity:0!important;pointer-events:none}
+  #scrub{position:relative;height:18px;cursor:pointer;margin-bottom:8px}
+  #track{position:absolute;left:0;right:0;top:8px;height:2px;background:rgba(233,229,218,.14)}
+  #progress{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--bone);opacity:.85}
+  #hoverbar{position:absolute;left:0;top:0;bottom:0;width:0;background:rgba(233,229,218,.18)}
+  #markers .mk{position:absolute;top:-4px;width:1px;height:10px;background:rgba(233,229,218,.55)}
+  #markers .mk.minor{top:-2px;height:6px;background:rgba(233,229,218,.3)}
+  #thumb{position:absolute;top:-4px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--bone);opacity:0;transition:opacity .2s}
+  #scrub:hover #thumb{opacity:1}
+  #tip{position:absolute;bottom:22px;transform:translateX(-50%);white-space:nowrap;font:400 10px/1 var(--mono);letter-spacing:.2em;
+       color:var(--bone);background:rgba(10,13,16,.92);border:1px solid rgba(233,229,218,.15);padding:7px 10px;opacity:0;pointer-events:none;transition:opacity .2s}
+  #scrub:hover #tip{opacity:1}
+  .row{display:flex;align-items:center;gap:6px}
+  .row .spacer{flex:1}
+  .btn{background:transparent;border:1px solid transparent;color:var(--ash);font:400 10px/1 var(--mono);letter-spacing:.22em;
+       height:30px;min-width:30px;padding:0 9px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:all .25s}
+  .btn:hover{color:var(--bone);border-color:rgba(233,229,218,.22)}
+  .btn.on{color:var(--bone)}
+  .btn.warn{color:var(--amber)}
+  .btn svg{width:14px;height:14px;fill:currentColor}
+  #time{font:400 11px/1 var(--mono);letter-spacing:.14em;color:var(--ash);margin:0 10px;min-width:118px}
+  #chName{font:400 10px/1 var(--mono);letter-spacing:.3em;color:var(--frost);opacity:.8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #vol{width:70px;accent-color:#e9e5da;height:2px;cursor:pointer;opacity:.7}
+  #chapterMenu{position:absolute;right:22px;bottom:78px;z-index:12;min-width:300px;max-height:62%;overflow:auto;
+       background:rgba(8,10,12,.96);border:1px solid rgba(233,229,218,.14);padding:8px 0;display:none}
+  #chapterMenu.open{display:block}
+  #chapterMenu div{display:flex;gap:14px;align-items:baseline;padding:9px 18px;cursor:pointer;font:400 11px/1.2 var(--mono);letter-spacing:.16em;color:var(--ash)}
+  #chapterMenu div:hover,#chapterMenu div.cur{background:rgba(233,229,218,.06);color:var(--bone)}
+  #chapterMenu .n{color:var(--frost);width:22px;opacity:.8}
+  #chapterMenu .t{flex:1}
+  #chapterMenu .ar{font-family:"Segoe UI",Tahoma,sans-serif;letter-spacing:0;opacity:.55;direction:rtl}
+  #chapterMenu .tm{opacity:.5}
+  #toast{position:absolute;top:22px;left:50%;transform:translateX(-50%);z-index:30;font:400 11px/1.4 var(--mono);letter-spacing:.18em;
+       background:rgba(8,10,12,.94);border:1px solid rgba(233,229,218,.18);color:var(--bone);padding:10px 16px;opacity:0;transition:opacity .4s;pointer-events:none;text-align:center;max-width:80%}
+  #toast.show{opacity:1}
+  #recDot{display:none;position:absolute;top:18px;right:20px;z-index:31;font:400 10px/1 var(--mono);letter-spacing:.3em;color:var(--amber);opacity:.8}
+  #frame.rec #recDot{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="frame">
+    <canvas id="stage" width="1920" height="1080"></canvas>
+
+    <div id="gate">
+      <div class="g-kicker">AN ANIMATED ADAPTATION</div>
+      <div class="g-title">FROZEN LEGACY</div>
+      <div class="g-rule"></div>
+      <div class="g-sub" id="gateSub">Twelve chapters · procedural score · no external assets</div>
+      <button id="begin">BEGIN</button>
+      <div class="g-note">HEADPHONES · DARK ROOM · SPACE TO PAUSE</div>
+    </div>
+
+    <div id="chapterMenu"></div>
+    <div id="toast"></div>
+    <div id="recDot">● REC — capture in progress (Esc to abort)</div>
+
+    <div id="hud">
+      <div id="scrub">
+        <div id="track"><div id="hoverbar"></div><div id="progress"></div><div id="markers"></div><div id="thumb"></div></div>
+        <div id="tip"></div>
+      </div>
+      <div class="row">
+        <button class="btn" id="play" title="Play / Pause (Space)"><svg viewBox="0 0 16 16"><path id="playIcon" d="M4 2l10 6-10 6z"/></svg></button>
+        <button class="btn" id="prevCh" title="Previous chapter ( [ )"><svg viewBox="0 0 16 16"><path d="M3 2h2v12H3zM14 2v12L6 8z"/></svg></button>
+        <button class="btn" id="nextCh" title="Next chapter ( ] )"><svg viewBox="0 0 16 16"><path d="M11 2h2v12h-2zM2 2v12l8-6z"/></svg></button>
+        <span id="time">00:00 / 00:00</span>
+        <span id="chName"></span>
+        <div class="spacer"></div>
+        <button class="btn" id="chapters" title="Chapters (K)">CHAPTERS</button>
+        <button class="btn on" id="vo" title="Male Voice-Over Narration (V)">VO · ON</button>
+        <button class="btn on" id="cc" title="Subtitles (C): OFF / EN / EN+AR / AR">CC · EN+AR</button>
+        <button class="btn on" id="mute" title="Audio (M)"><svg viewBox="0 0 16 16"><path id="muteIcon" d="M2 6h3l4-3v10L5 10H2zM11 5.5c1.2 1.2 1.2 3.8 0 5M12.8 3.8c2.2 2.2 2.2 6.2 0 8.4"/></svg></button>
+        <input id="vol" type="range" min="0" max="1" step="0.01" value="0.85" title="Volume">
+        <button class="btn" id="srt" title="Export subtitles (.srt)">SRT</button>
+        <button class="btn" id="wav" title="Render procedural score offline (.wav)">WAV</button>
+        <button class="btn warn" id="rec" title="Real-time capture to .webm (R)">REC</button>
+        <button class="btn" id="fs" title="Fullscreen (F)"><svg viewBox="0 0 16 16"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="vo_audio/vo_pack.js"></script>
+<script>
+'use strict';
+/* =====================================================================
+   FROZEN LEGACY — deterministic motion engine
+   Every frame is a pure function of timeline time t (seconds).
+   Sections:  §1 core utils   §2 assets   §3 primitives   §4 scenes
+              §5 timeline     §6 audio    §7 player / UI / exports
+   ===================================================================== */
+
+/* ---------------------------------------------------------------------
+   §1  CORE UTILITIES
+   --------------------------------------------------------------------- */
+const W = 1920, H = 1080;
+const PAL = {
+  black:'#040506', s0:'#0a0d10', s1:'#11161a', s2:'#1a2127', s3:'#27313a', s4:'#3b4751', s5:'#596771',
+  frost:'#8d9aa4', ash:'#b7bfc4', bone:'#e9e5da',
+  amber:'#c4904a', amberDim:'#7a5428', amberDeep:'#3a2813', oxide:'#8e3d30',
+  dusk0:'#2b2b2e', dusk1:'#5c5650', dusk2:'#9b9081'
+};
+const F = {
+  disp :'"Bahnschrift","Segoe UI Light","Segoe UI","Helvetica Neue",Arial,sans-serif',
+  ui   :'"Segoe UI","Helvetica Neue",Helvetica,Arial,sans-serif',
+  mono :'"Cascadia Mono","Consolas","SF Mono",Menlo,monospace',
+  ar   :'"Segoe UI","Tahoma","Noto Naskh Arabic","Arial",sans-serif'
+};
+const font = (size, fam = F.ui, weight = 300, style = 'normal') => `${style} ${weight} ${size}px ${fam}`;
+
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const lerp  = (a, b, k) => a + (b - a) * k;
+const inv   = (a, b, x) => clamp((x - a) / (b - a));
+const ss    = (a, b, x) => { const k = inv(a, b, x); return k * k * (3 - 2 * k); };
+const ease  = k => k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+const easeIn  = k => k * k * k;
+const mod   = (a, m) => ((a % m) + m) % m;
+const TAU   = Math.PI * 2;
+const hash  = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123; return s - Math.floor(s); };
+const noise1 = x => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return lerp(hash(i), hash(i + 1), u); };
+/** window: 0 before a, ramps in over fi, holds, ramps out over fo before b */
+const win = (t, a, b, fi = .6, fo = .6) => (t < a || t > b) ? 0 : Math.min(fi > 0 ? ss(a, a + fi, t) : 1, fo > 0 ? 1 - ss(b - fo, b, t) : 1);
+function rng(seed) { let s = (seed >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }
+
+const _hexCache = {};
+function rgba(hex, a = 1) {
+  let c = _hexCache[hex];
+  if (!c) { const h = hex.replace('#', ''); c = _hexCache[hex] = [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)]; }
+  return `rgba(${c[0]},${c[1]},${c[2]},${clamp(a)})`;
+}
+function mixHex(h1, h2, k) {
+  rgba(h1); rgba(h2); const a = _hexCache[h1], b = _hexCache[h2];
+  const r = Math.round(lerp(a[0], b[0], k)), g = Math.round(lerp(a[1], b[1], k)), bl = Math.round(lerp(a[2], b[2], k));
+  return '#' + [r, g, bl].map(v => v.toString(16).padStart(2, '0')).join('');
+}
+
+/* 3D value noise (for the hologram planet) */
+function h3(x, y, z) { return hash(x * 157.31 + y * 311.71 + z * 74.97); }
+function noise3(x, y, z) {
+  const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z);
+  const xf = x - xi, yf = y - yi, zf = z - zi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf), w = zf * zf * (3 - 2 * zf);
+  const c = (a, b, cc) => h3(xi + a, yi + b, zi + cc);
+  const x00 = lerp(c(0,0,0), c(1,0,0), u), x10 = lerp(c(0,1,0), c(1,1,0), u);
+  const x01 = lerp(c(0,0,1), c(1,0,1), u), x11 = lerp(c(0,1,1), c(1,1,1), u);
+  return lerp(lerp(x00, x10, v), lerp(x01, x11, v), w);
+}
+function fbm3(x, y, z) { let a = 0, amp = .5, f = 1; for (let i = 0; i < 4; i++) { a += amp * noise3(x * f, y * f, z * f); f *= 2.03; amp *= .5; } return a; }
+
+const mk = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+
+/* ---------------------------------------------------------------------
+   §2  PRE-RENDERED ASSETS (seeded → identical on every load)
+   --------------------------------------------------------------------- */
+const A = {};
+
+function makeSkyline(o) {
+  // o: {seed,w,h,min,max,col,win,winCol,frozen,broken,gap}
+  const c = mk(o.w, o.h), g = c.getContext('2d'), r = rng(o.seed);
+  const roofs = [];
+  g.fillStyle = o.col;
+  let x = -20;
+  while (x < o.w + 20) {
+    const bw = 40 + r() * (o.bwMax || 120);
+    const bh = o.min + Math.pow(r(), 1.6) * (o.max - o.min);
+    const top = o.h - bh;
+    g.fillStyle = o.col;
+    // body + setbacks
+    g.fillRect(x, top, bw, bh);
+    if (r() < .35) { const sb = bw * (.3 + r() * .3); g.fillRect(x + (bw - sb) / 2, top - bh * .12, sb, bh * .12 + 1); roofs.push({ x: x + bw / 2, y: top - bh * .12 }); }
+    else roofs.push({ x: x + bw / 2, y: top });
+    if (r() < .25) g.fillRect(x + bw * (.3 + r() * .4), top - 20 - r() * 40, 2, 60);            // antenna
+    if (o.broken && r() < .45) {                                                                     // jagged ruin tops
+      g.globalCompositeOperation = 'destination-out'; g.beginPath(); g.moveTo(x - 1, top - 1);
+      const n = 3 + Math.floor(r() * 4); for (let i = 0; i <= n; i++) g.lineTo(x + bw * i / n, top + r() * bh * .22);
+      g.lineTo(x + bw + 1, top - 1); g.closePath(); g.fill(); g.globalCompositeOperation = 'source-over';
+    }
+    if (o.win) {                                                                                      // lit windows (pre-collapse only)
+      g.fillStyle = o.winCol || 'rgba(220,205,170,1)';
+      for (let wy = top + 10; wy < o.h - 12; wy += 14) for (let wx = x + 6; wx < x + bw - 6; wx += 10)
+        if (r() < o.win) { g.globalAlpha = .25 + r() * .5; g.fillRect(wx, wy, 3, 5); }
+      g.globalAlpha = 1;
+    }
+    if (o.frozen) {                                                                                   // frost caps + icicles
+      g.fillStyle = 'rgba(200,210,215,.55)'; g.fillRect(x, top, bw, 2.5);
+      g.fillStyle = 'rgba(200,210,215,.35)';
+      for (let ix = x + 3; ix < x + bw - 3; ix += 5 + r() * 7) { const L = 3 + r() * 14; g.beginPath(); g.moveTo(ix, top + 2); g.lineTo(ix + 1.6, top + 2); g.lineTo(ix + .8, top + 2 + L); g.fill(); }
+      for (let ly = top + 30 + r() * 40; ly < o.h - 20; ly += 40 + r() * 60) { g.fillStyle = 'rgba(200,210,215,.16)'; g.fillRect(x, ly, bw, 1.5); }
+    }
+    x += bw + (o.gap ? r() * o.gap : 0);
+  }
+  if (o.frozen) {                                                                                     // snow drift at base
+    g.fillStyle = 'rgba(190,200,206,.35)'; g.beginPath(); g.moveTo(0, o.h);
+    for (let i = 0; i <= 40; i++) g.lineTo(o.w * i / 40, o.h - 6 - r() * 16);
+    g.lineTo(o.w, o.h); g.closePath(); g.fill();
+  }
+  c.roofs = roofs;
+  return c;
+}
+
+function buildAssets() {
+  const r = rng(7);
+  // grain
+  A.grain = [];
+  for (let k = 0; k < 4; k++) {
+    const c = mk(256, 256), g = c.getContext('2d'), id = g.createImageData(256, 256);
+    for (let i = 0; i < 256 * 256; i++) { const v = r() * 255; id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = v; id.data[i * 4 + 3] = 255; }
+    g.putImageData(id, 0, 0); A.grain.push(c);
+  }
+  // CRT static
+  A.stat = [];
+  for (let k = 0; k < 6; k++) {
+    const c = mk(320, 240), g = c.getContext('2d'), id = g.createImageData(320, 240);
+    for (let y = 0; y < 240; y++) {
+      const band = .55 + .45 * Math.sin(y * .09 + k * 2.1) * (r() < .08 ? 1.6 : 1);
+      for (let x = 0; x < 320; x++) { const i = (y * 320 + x) * 4, v = clamp(r() * band) * 230; id.data[i] = v; id.data[i + 1] = v; id.data[i + 2] = v * 1.02; id.data[i + 3] = 255; }
+    }
+    g.putImageData(id, 0, 0); A.stat.push(c);
+  }
+  // fog (horizontally tileable)
+  A.fog = mk(1024, 384);
+  { const g = A.fog.getContext('2d');
+    for (let i = 0; i < 90; i++) {
+      const x = r() * 1024, y = 60 + r() * 264, rad = 70 + r() * 190, a = .035 + r() * .07;
+      for (const dx of [-1024, 0, 1024]) {
+        const gr = g.createRadialGradient(x + dx, y, 0, x + dx, y, rad);
+        gr.addColorStop(0, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(x + dx - rad, y - rad, rad * 2, rad * 2);
+      }
+    } }
+  // vignette
+  A.vig = mk(960, 540);
+  { const g = A.vig.getContext('2d'), gr = g.createRadialGradient(480, 270, 120, 480, 270, 620);
+    gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(.6, 'rgba(0,0,0,.35)'); gr.addColorStop(1, 'rgba(0,0,0,.92)');
+    g.fillStyle = gr; g.fillRect(0, 0, 960, 540); }
+  // scanline tile
+  A.scan = mk(4, 4); { const g = A.scan.getContext('2d'); g.fillStyle = 'rgba(0,0,0,1)'; g.fillRect(0, 0, 4, 1); }
+  // CRT render buffer
+  A.crt = mk(640, 480);
+  // skylines
+  A.cityDuskFar  = makeSkyline({ seed: 11, w: 2600, h: 460, min: 70,  max: 330, col: '#4b4843', win: 0, bwMax: 110 });
+  A.cityDuskMid  = makeSkyline({ seed: 12, w: 2600, h: 520, min: 60,  max: 380, col: '#24221f', win: .12, winCol: 'rgb(214,198,160)', bwMax: 140 });
+  A.cityFrozFar  = makeSkyline({ seed: 21, w: 2800, h: 480, min: 70,  max: 360, col: '#3c4750', frozen: true, broken: true, bwMax: 110 });
+  A.cityFrozMid  = makeSkyline({ seed: 22, w: 2800, h: 560, min: 50,  max: 420, col: '#1d242a', frozen: true, broken: true, bwMax: 150, gap: 30 });
+  A.cityFrozDark = makeSkyline({ seed: 23, w: 2800, h: 600, min: 120, max: 520, col: '#0e1215', frozen: true, broken: true, bwMax: 170, gap: 60 });
+  // broken-sky cracks (world coords, sky region)
+  A.cracks = [];
+  { const rr = rng(404);
+    const origins = [[1240, -220], [300, -380], [1700, 60], [820, -40]];
+    for (const [ox, oy] of origins) {
+      const arms = 4 + Math.floor(rr() * 4);
+      for (let a = 0; a < arms; a++) {
+        let x = ox, y = oy, ang = rr() * TAU; const pts = [[x, y]]; const len = 6 + Math.floor(rr() * 10);
+        for (let s = 0; s < len; s++) { ang += (rr() - .5) * .9; const L = 30 + rr() * 90; x += Math.cos(ang) * L; y += Math.sin(ang) * L * .7; pts.push([x, y]);
+          if (rr() < .25) { const b = [[x, y]]; let bx = x, by = y, ba = ang + (rr() < .5 ? 1 : -1) * (.6 + rr()); for (let q = 0; q < 3; q++) { bx += Math.cos(ba) * 40; by += Math.sin(ba) * 30; b.push([bx, by]); } A.cracks.push({ pts: b, w: .7 }); } }
+        A.cracks.push({ pts, w: 1 + rr() });
+      }
+    }
+    A.shards = [];
+    for (let i = 0; i < 9; i++) { const cx = rr() * 1900, cy = -480 + rr() * 640, n = 3 + Math.floor(rr() * 3), pts = [];
+      for (let k = 0; k < n; k++) { const a = k / n * TAU + rr() * .6, rad = 80 + rr() * 200; pts.push([cx + Math.cos(a) * rad, cy + Math.sin(a) * rad * .6]); }
+      A.shards.push({ pts, a: .025 + rr() * .045, dx: (rr() - .5) * 8 }); }
+  }
+  // planet points (fibonacci sphere, land via fbm)
+  A.planet = [];
+  { const N = 2400, ga = Math.PI * (3 - Math.sqrt(5));
+    for (let i = 0; i < N; i++) {
+      const y = 1 - (i / (N - 1)) * 2, rad = Math.sqrt(1 - y * y), th = ga * i, x = Math.cos(th) * rad, z = Math.sin(th) * rad;
+      const n = fbm3(x * 1.6 + 3.1, y * 1.6 + 1.7, z * 1.6 + 5.3);
+      A.planet.push({ x, y, z, land: n > .54, ice: Math.abs(y) > .78 });
+    }
+    const land = A.planet.filter(p => p.land);
+    A.links = []; const rr = rng(99);
+    for (let i = 0; i < land.length && A.links.length < 340; i += 2) {
+      const p = land[i];
+      for (let tries = 0; tries < 6; tries++) { const q = land[Math.floor(rr() * land.length)]; const d = Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z);
+        if (d > .08 && d < .34) { A.links.push([p, q, rr()]); break; } }
+    }
+    A.feeds = land.filter((_, i) => i % 9 === 0);
+  }
+  // face profile (facing right) — head & shoulders silhouette, 500×520 box
+  A.profile = new Path2D('M 30 520 C 50 450 105 392 158 362 C 128 336 106 292 104 242 C 100 150 162 86 244 86 C 306 86 346 128 354 180 C 357 196 360 207 367 217 L 384 243 C 388 250 384 256 375 258 L 366 260 C 368 270 366 278 359 282 C 364 289 361 297 353 300 C 356 316 348 330 331 334 C 314 338 298 336 288 344 L 288 366 C 306 386 340 402 392 418 C 438 432 470 468 486 520 Z');
+  // static star field for space scenes
+  A.stars = []; { const rr = rng(77); for (let i = 0; i < 420; i++) A.stars.push([rr() * W, rr() * H, rr(), rr()]); }
+}
+
+/* ---------------------------------------------------------------------
+   §3  DRAWING PRIMITIVES
+   --------------------------------------------------------------------- */
+let _grainPats = null, _scanPat = null, _patCtx = null;
+function ensurePatterns(c) {
+  if (_patCtx === c) return;
+  _patCtx = c; _grainPats = A.grain.map(g => c.createPattern(g, 'repeat')); _scanPat = c.createPattern(A.scan, 'repeat');
+}
+function postFX(c, t, o = {}) {
+  ensurePatterns(c);
+  const vig = o.vig ?? .7, gr = o.grain ?? .06, sc = o.scan ?? 0;
+  if (vig > 0) { c.globalAlpha = vig; c.drawImage(A.vig, 0, 0, W, H); c.globalAlpha = 1; }
+  if (sc > 0) { c.globalAlpha = sc; c.fillStyle = _scanPat; c.fillRect(0, 0, W, H); c.globalAlpha = 1; }
+  if (gr > 0) {
+    const f = Math.floor(t * 24); c.save(); c.globalCompositeOperation = 'overlay'; c.globalAlpha = gr * 2.2;
+    c.translate(-hash(f) * 256, -hash(f + 9) * 256); c.fillStyle = _grainPats[f % 4]; c.fillRect(0, 0, W + 256, H + 256); c.restore();
+  }
+}
+function fill(c, col) { c.fillStyle = col; c.fillRect(0, 0, W, H); }
+function vgrad(c, x0, y0, y1, w, stops) {
+  const g = c.createLinearGradient(0, y0, 0, y1); stops.forEach(([o, col]) => g.addColorStop(o, col));
+  c.fillStyle = g; c.fillRect(x0, y0, w, y1 - y0);
+}
+function glow(c, x, y, r, col, a) {
+  const g = c.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
+  c.fillStyle = g; c.fillRect(x - r, y - r, r * 2, r * 2);
+}
+/** deterministic snow / ash. speed<0 => rising ash */
+function snow(c, t, o) {
+  const n = o.n || 200, seed = o.seed || 1, sp = o.speed ?? 40, wind = o.wind ?? 10, size = o.size ?? 2.2, al = o.alpha ?? .7;
+  const x0 = o.x0 ?? 0, w = o.w ?? W, y0 = o.y0 ?? 0, h = o.h ?? H;
+  c.fillStyle = o.color || PAL.bone;
+  for (let i = 0; i < n; i++) {
+    const a = hash(i * 3.17 + seed), b = hash(i * 7.73 + seed * 1.3), z = hash(i * 1.31 + seed * 2.1);
+    const s = sp * (.35 + z * .9);
+    const y = y0 + mod(b * (h + 40) + t * s, h + 40) - 20;
+    const x = x0 + mod(a * (w + 200) + t * wind * (.4 + z) + Math.sin(t * .7 + i) * 10 * z, w + 200) - 100;
+    const sz = size * (.35 + z);
+    c.globalAlpha = al * (.25 + .75 * z);
+    c.fillRect(x, y, sz, sz);
+  }
+  c.globalAlpha = 1;
+}
+function fogBand(c, t, y, h, alpha, speed = 12, offset = 0) {
+  const tex = A.fog, sw = tex.width * (h / tex.height) * 1.6, off = mod(t * speed + offset, sw);
+  c.globalAlpha = alpha;
+  for (let x = -off; x < W; x += sw) c.drawImage(tex, x, y, sw + 1, h);
+  c.globalAlpha = 1;
+}
+function staticNoise(c, t, x, y, w, h, a = 1) {
+  c.globalAlpha = a; c.imageSmoothingEnabled = false;
+  c.drawImage(A.stat[Math.floor(t * 30) % A.stat.length], x, y, w, h);
+  c.imageSmoothingEnabled = true; c.globalAlpha = 1;
+}
+function drawStars(c, a, t = 0) {
+  c.fillStyle = PAL.bone;
+  for (const [x, y, s, tw] of A.stars) { c.globalAlpha = a * (.15 + s * .5) * (.75 + .25 * Math.sin(t * (.5 + tw) + tw * 9)); const z = .6 + s * 1.2; c.fillRect(x, y, z, z); }
+  c.globalAlpha = 1;
+}
+
+/* ---- figures: one parametric silhouette, morphable between species ---- */
+const FIG = {
+  HUMAN: { legLen: 46, legW: 9,   hipW: 10, torsoLen: 34, shW: 13, armLen: 36, armW: 7,   headR: 8,   neck: 3, hunch: 0,  headFwd: 0, headAsp: .86 },
+  CHILD: { legLen: 30, legW: 7,   hipW: 8,  torsoLen: 24, shW: 9,  armLen: 25, armW: 5.5, headR: 7.5, neck: 2, hunch: 0,  headFwd: 0, headAsp: .9 },
+  G1:    { legLen: 42, legW: 9.5, hipW: 10, torsoLen: 34, shW: 14, armLen: 44, armW: 7.5, headR: 7.5, neck: 2, hunch: 1,  headFwd: 7, headAsp: .9 },
+  G2:    { legLen: 74, legW: 4,   hipW: 4.5,torsoLen: 46, shW: 7,  armLen: 66, armW: 3.4, headR: 5.4, neck: 8, hunch: 0,  headFwd: 0, headAsp: .62 },
+  ARCH:  { legLen: 82, legW: 4.6, hipW: 5,  torsoLen: 54, shW: 8.5,armLen: 70, armW: 3.6, headR: 5,   neck: 9, hunch: 0,  headFwd: 0, headAsp: .55 }
+};
+function morph(a, b, k) { const o = {}; for (const key in a) o[key] = lerp(a[key], b[key], k); return o; }
+
+/**
+ * figure(c, x, y, s, p, pose)  — feet at (x,y), s = px per unit.
+ * pose: {walk, stride, flip, color, pack, back, lookUp, headTilt, lean, arms:'down'|'rifle'|'reach', aim, sit, jitter}
+ */
+function figure(c, x, y, s, p, pose = {}) {
+  c.save(); c.translate(x, y); c.scale(s * (pose.flip ? -1 : 1), s);
+  const col = pose.color || '#000';
+  c.fillStyle = col; c.strokeStyle = col; c.lineCap = 'round'; c.lineJoin = 'round';
+  const hip = -p.legLen + (pose.sit ? p.legLen * .48 : 0);
+  const sw = pose.walk != null ? Math.sin(pose.walk) * (pose.stride ?? .32) : 0;
+  // legs
+  c.lineWidth = p.legW;
+  const leg = (hx, ang) => {
+    c.beginPath(); c.moveTo(hx, hip);
+    if (pose.sit) { c.lineTo(hx + p.legLen * .5, hip); c.lineTo(hx + p.legLen * .52, 0); }
+    else { const kx = hx + Math.sin(ang) * p.legLen * .5, ky = hip + p.legLen * .5; c.lineTo(kx, ky); c.lineTo(kx + Math.sin(ang * .6) * p.legLen * .5, 0); }
+    c.stroke();
+  };
+  leg(-p.hipW * .4, sw); leg(p.hipW * .4, -sw);
+  // torso
+  const hx = p.hunch * 12 + (pose.lean || 0) * 10;
+  const shY = hip - p.torsoLen + p.hunch * 10;
+  c.beginPath();
+  c.moveTo(-p.hipW, hip + 2); c.lineTo(p.hipW, hip + 2);
+  c.lineTo(p.shW + hx, shY + 4); c.quadraticCurveTo(p.shW + hx, shY - 2, p.shW * .55 + hx, shY - 2);
+  c.lineTo(-p.shW * .55 + hx, shY - 2); c.quadraticCurveTo(-p.shW + hx, shY - 2, -p.shW + hx, shY + 4);
+  c.closePath(); c.fill();
+  if (pose.pack) {
+    if (pose.back) c.fillRect(-p.shW * .75 + hx, shY + 3, p.shW * 1.5, p.torsoLen * .62);
+    else { c.beginPath(); c.moveTo(-p.shW + hx - 1, shY + 3); c.lineTo(-p.shW + hx - 9, shY + 6); c.lineTo(-p.shW + hx - 8, shY + p.torsoLen * .66); c.lineTo(-p.shW + hx + 2, shY + p.torsoLen * .7); c.fill(); }
+  }
+  // head
+  const lu = pose.lookUp || 0, tilt = (pose.headTilt || 0) - lu * .5;
+  const jx = pose.jitter ? (noise1(pose.jitter * 9) - .5) * 3 : 0;
+  const hdx = hx + p.headFwd + jx - lu * 1.5, hdy = shY - p.neck - p.headR + p.hunch * 5 + lu * 1;
+  c.lineWidth = p.headR * .95; c.beginPath(); c.moveTo(hx, shY); c.lineTo(hdx, hdy + p.headR * .6); c.stroke();
+  c.beginPath(); c.ellipse(hdx, hdy, p.headR * p.headAsp, p.headR, tilt, 0, TAU); c.fill();
+  // arms
+  c.lineWidth = p.armW;
+  const shL = [-p.shW * .82 + hx, shY + 3], shR = [p.shW * .82 + hx, shY + 3];
+  if (pose.arms === 'rifle') {
+    const a = pose.aim ?? 0;                                   // 0 = level, + = lowered
+    const gx = hx + 4, gy = shY + 8;
+    const ex = gx + Math.cos(a) * 46, ey = gy + Math.sin(a) * 46;
+    c.beginPath(); c.moveTo(shR[0], shR[1]); c.lineTo(gx + Math.cos(a) * 26, gy + Math.sin(a) * 26); c.stroke();
+    c.beginPath(); c.moveTo(shL[0], shL[1]); c.lineTo(gx + Math.cos(a) * 10, gy + Math.sin(a) * 10 + 2); c.stroke();
+    c.lineWidth = 3.6; c.beginPath(); c.moveTo(gx - Math.cos(a) * 8, gy - Math.sin(a) * 8); c.lineTo(ex, ey); c.stroke();
+    c.lineWidth = 6; c.beginPath(); c.moveTo(gx - Math.cos(a) * 10, gy - Math.sin(a) * 10 + 2); c.lineTo(gx + Math.cos(a) * 8, gy + Math.sin(a) * 8 + 2); c.stroke();
+  } else if (pose.arms === 'reach') {
+    c.beginPath(); c.moveTo(shR[0], shR[1]); c.lineTo(shR[0] + p.armLen * .7, shR[1] + p.armLen * .45); c.stroke();
+    c.beginPath(); c.moveTo(shL[0], shL[1]); c.lineTo(shL[0] + sw * 6, shL[1] + p.armLen); c.stroke();
+  } else {
+    const swing = sw * .6, asym = p.hunch * 6;
+    c.beginPath(); c.moveTo(shR[0], shR[1]); c.lineTo(shR[0] + Math.sin(-swing) * p.armLen * .5 + p.hunch * 6, shR[1] + p.armLen * .5);
+    c.lineTo(shR[0] + Math.sin(-swing) * p.armLen + p.hunch * 9, shR[1] + p.armLen + asym); c.stroke();
+    c.beginPath(); c.moveTo(shL[0], shL[1]); c.lineTo(shL[0] + Math.sin(swing) * p.armLen * .5 + p.hunch * 4, shL[1] + p.armLen * .5);
+    c.lineTo(shL[0] + Math.sin(swing) * p.armLen + p.hunch * 5, shL[1] + p.armLen * .92); c.stroke();
+  }
+  c.restore();
+}
+/** soft ground shadow */
+function shadow(c, x, y, rx, a = .35) {
+  c.save(); c.translate(x, y); c.scale(1, .18);
+  const g = c.createRadialGradient(0, 0, 0, 0, 0, rx); g.addColorStop(0, `rgba(0,0,0,${a})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.fillStyle = g; c.fillRect(-rx, -rx, rx * 2, rx * 2); c.restore();
+}
+/** visible breath (alive) — period-based puffs at mouth position */
+function breath(c, t, x, y, dir = 1, period = 3.2, a = .22) {
+  const ph = mod(t, period) / period;
+  if (ph > .55) return;
+  const k = ph / .55, r = 6 + k * 34;
+  glow(c, x + dir * (8 + k * 46), y - k * 10, r, PAL.ash, a * Math.sin(k * Math.PI));
+}
+/** head-and-shoulders profile silhouette (A.profile, faces right). */
+function profile(c, x, y, s, o = {}) {
+  c.save(); c.translate(x, y); c.scale(s * (o.flip ? -1 : 1), s); c.rotate(o.tilt || 0); c.translate(-260, -520);
+  c.fillStyle = o.color || '#000'; c.fill(A.profile);
+  if (o.rim) {                                                   // rim light along the face side
+    const g = c.createLinearGradient(260, 0, 400, 0);
+    g.addColorStop(0, rgba(o.rimCol || PAL.bone, 0)); g.addColorStop(1, rgba(o.rimCol || PAL.bone, o.rim));
+    c.strokeStyle = g; c.lineWidth = o.rimW || 3; c.stroke(A.profile);
+  }
+  if (o.under) {                                                 // light from below (Thermal Core)
+    c.save(); c.clip(A.profile);
+    const g = c.createLinearGradient(0, 520, 0, 240); g.addColorStop(0, rgba(o.underCol || PAL.amber, o.under)); g.addColorStop(1, rgba(o.underCol || PAL.amber, 0));
+    c.fillStyle = g; c.fillRect(0, 200, 500, 330); c.restore();
+  }
+  if (o.hollow) {                                                // interior void (the father)
+    c.save(); c.clip(A.profile);
+    const g = c.createRadialGradient(240, 250, 10, 240, 280, 260); g.addColorStop(0, rgba(PAL.s4, o.hollow)); g.addColorStop(1, rgba(PAL.s2, o.hollow * .3));
+    c.fillStyle = g; c.fillRect(0, 60, 500, 470); c.restore();
+  }
+  c.restore();
+}
+
+/* ---- typography ---- */
+function tracked(c, str, x, y, track, align = 'center') {
+  const chars = [...str]; const ws = chars.map(ch => c.measureText(ch).width);
+  const total = ws.reduce((a, b) => a + b, 0) + track * (chars.length - 1);
+  let cx = align === 'center' ? x - total / 2 : align === 'right' ? x - total : x;
+  const prev = c.textAlign; c.textAlign = 'left';
+  chars.forEach((ch, i) => { c.fillText(ch, cx, y); cx += ws[i] + track; });
+  c.textAlign = prev; return total;
+}
+function typed(str, lt, t0, cps = 18) { if (lt < t0) return ''; return [...str].slice(0, Math.floor((lt - t0) * cps)).join(''); }
+function typedDone(str, lt, t0, cps = 18) { return lt >= t0 + [...str].length / cps; }
+/** design text (always on screen; part of the image) */
+function dtext(c, str, x, y, o = {}) {
+  if (!str) return;
+  c.save();
+  c.font = font(o.size || 28, o.fam || F.ui, o.weight || 300);
+  c.fillStyle = rgba(o.color || PAL.bone, o.alpha ?? 1);
+  c.textAlign = o.align || 'center'; c.textBaseline = 'middle';
+  if (o.glow) { c.shadowColor = rgba(o.color || PAL.bone, o.glow); c.shadowBlur = o.glowR || 14; }
+  if (o.track) tracked(c, str, x, y, o.track, o.align || 'center'); else c.fillText(str, x, y);
+  if (o.cursor) { const w = c.measureText(str).width; const cx = (o.align === 'left') ? x + w + 6 : x + w / 2 + 6;
+    if (Math.floor(o.cursor * 2) % 2 === 0) c.fillRect(cx, y - (o.size || 28) * .42, (o.size || 28) * .5, (o.size || 28) * .84); }
+  c.restore();
+}
+function wrapLines(c, str, maxW) {
+  const words = str.split(' '); const lines = []; let cur = '';
+  for (const w of words) { const test = cur ? cur + ' ' + w : w; if (c.measureText(test).width > maxW && cur) { lines.push(cur); cur = w; } else cur = test; }
+  if (cur) lines.push(cur); return lines;
+}
+/** leader-line annotation */
+function annot(c, x0, y0, x1, y1, a, col = PAL.frost) {
+  c.strokeStyle = rgba(col, a); c.lineWidth = 1; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y0 + (y1 - y0) * .0); c.lineTo(x1, y1); c.stroke();
+  c.fillStyle = rgba(col, a); c.fillRect(x0 - 2, y0 - 2, 4, 4);
+}
+/** camera helper: zoom about (cx,cy) then translate */
+function cam(c, zoom = 1, dx = 0, dy = 0, cx = W / 2, cy = H / 2) { c.translate(cx, cy); c.scale(zoom, zoom); c.translate(-cx + dx, -cy + dy); }
+
+/* ---- shared set pieces ---- */
+function frozenSky(c, yTop, yBot) {
+  vgrad(c, -200, yTop, yBot, W + 400, [[0, '#151b20'], [.55, '#333d45'], [1, '#5b666e']]);
+}
+function brokenSky(c, t, a = 1) {
+  for (const s of A.shards) {
+    c.fillStyle = rgba(PAL.ash, s.a * a); c.beginPath(); s.pts.forEach(([x, y], i) => i ? c.lineTo(x + s.dx, y) : c.moveTo(x + s.dx, y)); c.closePath(); c.fill();
+  }
+  c.lineJoin = 'round';
+  for (const cr of A.cracks) {
+    c.strokeStyle = rgba(PAL.bone, (.13 + .05 * Math.sin(t * .4 + cr.w * 7)) * a); c.lineWidth = cr.w;
+    c.beginPath(); cr.pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.stroke();
+  }
+}
+function wrongSun(c, t, x, y, r, a = 1) {
+  glow(c, x, y, r * 6, PAL.ash, .10 * a);
+  // corona: irregular rays
+  c.strokeStyle = rgba(PAL.bone, .14 * a); c.lineWidth = 1.2;
+  for (let i = 0; i < 72; i++) {
+    const ang = i / 72 * TAU, n = noise1(i * 1.7 + t * .6), L = r * (1.25 + n * 1.4);
+    c.beginPath(); c.moveTo(x + Math.cos(ang) * r * 1.1, y + Math.sin(ang) * r * 1.1); c.lineTo(x + Math.cos(ang) * L, y + Math.sin(ang) * L); c.stroke();
+  }
+  c.fillStyle = rgba('#2e373e', a); c.beginPath(); c.arc(x, y, r * .82, 0, TAU); c.fill();         // dark core
+  const fl = .85 + .15 * noise1(t * 3.1);
+  c.strokeStyle = rgba('#e4e8e6', .92 * a * fl); c.lineWidth = r * .2; c.beginPath(); c.arc(x, y, r * .92, 0, TAU); c.stroke();
+  c.strokeStyle = rgba('#e4e8e6', .18 * a); c.lineWidth = 2; c.beginPath(); c.arc(x + r * .26, y - r * .1, r * 1.12, 0, TAU); c.stroke();  // ghost ring
+}
+function crtBezel(c, x, y, w, h, light = .5) {
+  c.fillStyle = '#0b0e10'; c.beginPath(); c.roundRect(x - 46, y - 46, w + 92, h + 120, 26); c.fill();
+  c.strokeStyle = 'rgba(160,170,178,.08)'; c.lineWidth = 2; c.stroke();
+  glow(c, x + w / 2, y + h / 2, w * .85, PAL.ash, .05 * light);
+  c.fillStyle = 'rgba(200,205,210,.08)'; for (let i = 0; i < 9; i++) c.fillRect(x + w - 220 + i * 22, y + h + 40, 12, 3);
+}
+/** draws A.crt buffer into a screen rect with scanlines + glow + optional horizontal tearing */
+function crtBlit(c, t, x, y, w, h, o = {}) {
+  ensurePatterns(c);
+  c.save(); c.beginPath(); c.roundRect(x, y, w, h, 18); c.clip();
+  const tear = o.tear || 0;
+  if (tear > 0) {
+    const slices = 36;
+    for (let i = 0; i < slices; i++) {
+      const sy = i / slices * A.crt.height, sh = A.crt.height / slices + 1;
+      const off = (noise1(i * 3.7 + t * 23) - .5) * 220 * tear * (hash(i + Math.floor(t * 14)) < .4 ? 1 : .2);
+      c.drawImage(A.crt, 0, sy, A.crt.width, sh, x + off, y + i / slices * h, w, h / slices + 1);
+    }
+    c.globalCompositeOperation = 'lighter'; c.globalAlpha = .18 * tear; c.drawImage(A.crt, x + 9 * tear, y, w, h); c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
+  } else c.drawImage(A.crt, x, y, w, h);
+  c.globalAlpha = .32; c.fillStyle = _scanPat; c.fillRect(x, y, w, h); c.globalAlpha = 1;
+  const g = c.createRadialGradient(x + w / 2, y + h / 2, h * .2, x + w / 2, y + h / 2, w * .72);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.75)'); c.fillStyle = g; c.fillRect(x, y, w, h);
+  const roll = mod(t * .12, 1.4) - .2; c.fillStyle = 'rgba(255,255,255,.035)'; c.fillRect(x, y + roll * h, w, h * .08);
+  c.restore();
+}
+
+/* ---- planet hologram ---- */
+function projSphere(p, rotY, tilt) {
+  const cy = Math.cos(rotY), sy = Math.sin(rotY), ct = Math.cos(tilt), st = Math.sin(tilt);
+  const x = p.x * cy + p.z * sy, z0 = -p.x * sy + p.z * cy;
+  const y = p.y * ct - z0 * st, z = p.y * st + z0 * ct;
+  return [x, y, z];
+}
+/**
+ * o: {a, rot, tilt, layers:[l1..l4 0..1], col, landCol, scatter}
+ */
+function holoPlanet(c, t, cx, cy, r, o = {}) {
+  const a = o.a ?? 1, rot = o.rot ?? t * .12, tilt = o.tilt ?? .35, L = o.layers || [0, 0, 0, 0], col = o.col || PAL.ash;
+  if (a <= 0) return;
+  glow(c, cx, cy, r * 1.9, PAL.frost, .06 * a);
+  // graticule
+  c.lineWidth = 1;
+  for (let lat = -60; lat <= 60; lat += 30) {
+    const phi = lat * Math.PI / 180;
+    c.beginPath(); let first = true;
+    for (let k = 0; k <= 72; k++) { const th = k / 72 * TAU; const [x, y, z] = projSphere({ x: Math.cos(phi) * Math.cos(th), y: Math.sin(phi), z: Math.cos(phi) * Math.sin(th) }, rot, tilt);
+      if (z < -0.02) { first = true; continue; } if (first) { c.moveTo(cx + x * r, cy - y * r); first = false; } else c.lineTo(cx + x * r, cy - y * r); }
+    c.strokeStyle = rgba(col, .16 * a); c.stroke();
+  }
+  for (let lon = 0; lon < 180; lon += 20) {
+    const th = lon * Math.PI / 180;
+    c.beginPath(); let first = true;
+    for (let k = 0; k <= 72; k++) { const phi = k / 72 * TAU; const [x, y, z] = projSphere({ x: Math.cos(phi) * Math.cos(th), y: Math.sin(phi), z: Math.cos(phi) * Math.sin(th) }, rot, tilt);
+      if (z < -0.02) { first = true; continue; } if (first) { c.moveTo(cx + x * r, cy - y * r); first = false; } else c.lineTo(cx + x * r, cy - y * r); }
+    c.strokeStyle = rgba(col, .11 * a); c.stroke();
+  }
+  c.strokeStyle = rgba(col, .35 * a); c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke();
+  // land points
+  const sc = o.scatter || 0;
+  for (let i = 0; i < A.planet.length; i++) {
+    const p = A.planet[i]; if (!p.land && !p.ice) continue;
+    let [x, y, z] = projSphere(p, rot, tilt); if (z < 0) continue;
+    if (sc > 0) { const k = sc * (1 + hash(i) * 2); x *= 1 + k * (hash(i * 3) - .2); y *= 1 + k * (hash(i * 5) - .2); }
+    c.fillStyle = rgba(o.landCol || PAL.bone, (p.land ? .55 : .25) * (.35 + .65 * z) * a);
+    const s = p.land ? 2.2 : 1.4; c.fillRect(cx + x * r - s / 2, cy - y * r - s / 2, s, s);
+  }
+  // L1 thermal networks beneath continents (amber)
+  if (L[0] > 0) {
+    c.lineWidth = 1.1;
+    for (const [p, q, ph] of A.links) {
+      const P = projSphere(p, rot, tilt), Q = projSphere(q, rot, tilt); if (P[2] < .05 || Q[2] < .05) continue;
+      const k = ph < L[0] ? 1 : 0; if (!k) continue;
+      const pulse = .35 + .65 * Math.max(0, Math.sin(t * 2.2 + ph * 20));
+      c.strokeStyle = rgba(PAL.amber, .5 * a * pulse * Math.min(P[2], Q[2]));
+      c.beginPath(); c.moveTo(cx + P[0] * r, cy - P[1] * r); c.quadraticCurveTo(cx + (P[0] + Q[0]) * .5 * r * .97, cy - (P[1] + Q[1]) * .5 * r * .97, cx + Q[0] * r, cy - Q[1] * r); c.stroke();
+    }
+  }
+  // L2 energy systems feeding the surface: inner core + spokes
+  if (L[1] > 0) {
+    const ir = r * .32 * ease(L[1]);
+    c.strokeStyle = rgba(PAL.amber, .5 * a * L[1]); c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, ir, 0, TAU); c.stroke();
+    glow(c, cx, cy, ir * 1.6, PAL.amber, .18 * a * L[1]);
+    c.lineWidth = .9;
+    A.feeds.forEach((p, i) => { const [x, y, z] = projSphere(p, rot, tilt); if (z < .1) return;
+      const k = clamp(L[1] * 1.5 - (i % 7) * .07); if (k <= 0) return;
+      const flow = mod(t * .5 + i * .13, 1);
+      c.strokeStyle = rgba(PAL.bone, .22 * a * k * z); c.beginPath(); c.moveTo(cx + x * ir, cy - y * ir); c.lineTo(cx + x * r, cy - y * r); c.stroke();
+      c.fillStyle = rgba(PAL.bone, .7 * a * k * z); c.fillRect(cx + x * lerp(ir, r, flow) - 1.5, cy - y * lerp(ir, r, flow) - 1.5, 3, 3);
+    });
+  }
+  // L3 orbital control installations
+  if (L[2] > 0) {
+    for (let k = 0; k < 3; k++) {
+      const rr = r * (1.28 + k * .2), ti = .25 + k * .38, ph = t * (.18 - k * .04) + k * 2;
+      c.save(); c.translate(cx, cy); c.rotate(-.35 + k * .55);
+      c.strokeStyle = rgba(col, .22 * a * L[2]); c.lineWidth = 1; c.beginPath(); c.ellipse(0, 0, rr, rr * ti, 0, 0, TAU * ease(clamp(L[2] * 1.4 - k * .15))); c.stroke();
+      for (let n = 0; n < 5; n++) { const an = ph + n * TAU / 5; const nx = Math.cos(an) * rr, ny = Math.sin(an) * rr * ti;
+        c.fillStyle = rgba(PAL.bone, .85 * a * clamp(L[2] * 2 - .5)); c.fillRect(nx - 3, ny - 3, 6, 6);
+        c.strokeStyle = rgba(PAL.bone, .12 * a * L[2]); c.beginPath(); c.moveTo(nx, ny); c.lineTo(nx * .78, ny * .78); c.stroke(); }
+      c.restore();
+    }
+  }
+}
+/** stellar control lattice around a star */
+function latticeSun(c, t, cx, cy, r, a = 1, o = {}) {
+  if (a <= 0) return;
+  const warm = o.warm || 0;
+  glow(c, cx, cy, r * 3.2, warm ? '#d8c39a' : PAL.ash, (warm ? .2 : .1) * a);
+  c.fillStyle = rgba(warm ? '#cdb78e' : '#1d252b', a * (warm ? .9 : .9)); c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.fill();
+  c.strokeStyle = rgba(PAL.bone, .45 * a); c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, r, 0, TAU); c.stroke();
+  if (o.noLattice) return;
+  const sp = o.speed ?? 1;
+  for (let k = 0; k < 4; k++) {
+    const rr = r * (1.25 + k * .22), n = 6 + k * 2, rot = t * .08 * sp * (k % 2 ? -1 : 1) + k;
+    c.strokeStyle = rgba(k === 0 ? PAL.amber : PAL.ash, (k === 0 ? .45 : .22) * a); c.lineWidth = 1;
+    c.beginPath(); for (let i = 0; i <= n; i++) { const an = rot + i / n * TAU; const x = cx + Math.cos(an) * rr, y = cy + Math.sin(an) * rr * .92; i ? c.lineTo(x, y) : c.moveTo(x, y); } c.stroke();
+    for (let i = 0; i < n; i++) { const an = rot + i / n * TAU; c.fillStyle = rgba(PAL.bone, .6 * a); c.fillRect(cx + Math.cos(an) * rr - 2, cy + Math.sin(an) * rr * .92 - 2, 4, 4); }
+  }
+  c.strokeStyle = rgba(PAL.ash, .08 * a);
+  for (let i = 0; i < 24; i++) { const an = i / 24 * TAU + t * .02; c.beginPath(); c.moveTo(cx + Math.cos(an) * r * 1.02, cy + Math.sin(an) * r * 1.02); c.lineTo(cx + Math.cos(an) * r * 1.95, cy + Math.sin(an) * r * 1.8); c.stroke(); }
+}
+
+/** typed text whose final layout is centered (prevents re-centering jitter while typing) */
+function dtypeC(c, full, lt, t0, cps, x, y, o = {}) {
+  c.save(); c.font = font(o.size || 28, o.fam || F.mono, o.weight || 400);
+  const wFull = c.measureText(full).width; c.restore();
+  const s = typed(full, lt, t0, cps);
+  dtext(c, s, x - wFull / 2, y, Object.assign({}, o, { align: 'left', fam: o.fam || F.mono, weight: o.weight || 400, cursor: o.cursor && !typedDone(full, lt, t0 + 1.2, cps) ? lt : 0 }));
+}
+
+/* ---------------------------------------------------------------------
+   §4  SCENES  — DRAW[id](c, lt, d) ; lt = local time, d = duration
+   --------------------------------------------------------------------- */
+const DRAW = {};
+
+/* ===== CHAPTER 0 — THE COLLAPSE ===== */
+DRAW.ch0_normal = (c, lt, d) => {
+  c.save(); cam(c, 1 + lt * .0025, -lt * 3, 0, 960, 700);
+  vgrad(c, -120, -120, 900, W + 240, [[0, '#25262a'], [.55, '#55504a'], [1, '#968b7c']]);
+  glow(c, 1380, 330, 280, '#e6d9bf', .22);
+  c.fillStyle = '#ece2cc'; c.beginPath(); c.arc(1380, 330, 36, 0, TAU); c.fill();
+  c.drawImage(A.cityDuskFar, -340 - lt * 1.4, 820 - 460);
+  fogBand(c, lt, 640, 260, .06, 6);
+  c.drawImage(A.cityDuskMid, -300 - lt * 2.6, 884 - 520);
+  vgrad(c, -120, 878, 1200, W + 240, [[0, '#1b1a19'], [1, '#0b0b0b']]);
+  c.fillStyle = 'rgba(200,190,170,.05)'; c.fillRect(-120, 878, W + 240, 2);
+  // pedestrians — they walk, then stop
+  const people = [];
+  for (let i = 0; i < 30; i++) people.push({ i, z: hash(i * 5.1) });
+  people.sort((a, b) => a.z - b.z);
+  for (const { i, z } of people) {
+    const y = 905 + z * 120, s = .95 + z * 1.55, dir = hash(i * 2.3) < .5 ? -1 : 1;
+    const speed = (16 + hash(i) * 16) * s * .55, stop = 11 + hash(i * 4) * .9, dec = 1.4;
+    const tEff = lt < stop ? lt : stop + Math.min(lt - stop, dec) - Math.pow(Math.min(lt - stop, dec), 2) / (2 * dec);
+    const vf = lt < stop ? 1 : Math.max(0, 1 - (lt - stop) / dec);
+    const x = mod(hash(i * 9.7) * 2300 + dir * speed * tEff, 2340) - 220;
+    const look = ss(stop + 1.6, stop + 3.2, lt) * (hash(i * 8) < .6 ? 1 : .35);
+    figure(c, x, y, s, FIG.HUMAN, { walk: tEff * 5.2 + i, stride: .3 * vf, flip: dir < 0, color: mixHex('#0c0c0d', '#2a2826', (1 - z) * .55), lookUp: look });
+  }
+  c.restore();
+};
+
+DRAW.ch0_stare = (c, lt, d) => {
+  const tilt = ease(inv(0, d, lt)) * 190;
+  c.save(); c.translate(0, tilt);
+  vgrad(c, -10, -420, 1300, W + 20, [[0, '#2a2a2d'], [.6, '#5b554f'], [1, '#8c8275']]);
+  glow(c, 1150, -380, 1200, '#efe6d2', .1 + lt * .014 + .015 * Math.sin(lt * 5.3));
+  const back = [[180, 6], [520, 5.2], [880, 5.6], [1260, 5], [1640, 5.8]];
+  back.forEach(([x, s], i) => figure(c, x, 1330, s, FIG.HUMAN, { color: '#1e1c1b', lookUp: 1, headTilt: (hash(i) - .5) * .2, flip: i % 2 === 0 }));
+  const front = [[60, 8.4], [430, 9], [820, 8], [1180, 8.8], [1560, 8.2], [1900, 9]];
+  front.forEach(([x, s], i) => figure(c, x, 1540, s, FIG.HUMAN, { color: '#0b0b0c', lookUp: 1, headTilt: (hash(i + 9) - .5) * .25, flip: i % 2 === 1 }));
+  c.restore();
+};
+
+DRAW.ch0_sun = (c, lt, d) => {
+  const ex = ease(inv(1, 7, lt)), co = ease(inv(7, 10, lt)), cl = easeIn(inv(10, 13, lt));
+  let r = 44 + 230 * ex; r = lerp(r, 30, co); r = lerp(r, 0, cl);
+  const bright = clamp(.18 + ex * .55 - co * .45 - cl * .15);
+  const cx = 960, cy = 440;
+  c.save(); cam(c, 1 + lt * .004, 0, 0, cx, cy);
+  vgrad(c, -100, -100, 1180, W + 200, [[0, mixHex('#1c1d21', '#77746e', bright)], [.65, mixHex('#4a4540', '#a39b8e', bright)], [1, mixHex('#6f665b', '#c9bfae', bright)]]);
+  const sunCol = mixHex('#e8dcc2', '#f5f3ef', ex);
+  if (r > .5) {
+    glow(c, cx, cy, r * 4.2 + 60, sunCol, .22 + ex * .3 - cl * .1);
+    c.fillStyle = sunCol; c.beginPath();
+    for (let k = 0; k <= 140; k++) {
+      const ang = k / 140 * TAU, n = (noise1(k * .33 + lt * 2.6) - .5) * .09 * (ex + co * 2.2 + cl * 3);
+      const rr = r * (1 + n); const x = cx + Math.cos(ang) * rr, y = cy + Math.sin(ang) * rr; k ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.fill();
+  }
+  if (cl > 0 && lt < 13.2) {                         // light streaming inward as it collapses
+    c.lineWidth = 1.4;
+    for (let i = 0; i < 70; i++) {
+      const ang = i / 70 * TAU + hash(i) * .2, ph = mod(lt * 1.2 + hash(i * 3), 1);
+      const o = lerp(1000, r + 6, ph), inn = Math.max(r + 2, o - 140);
+      c.strokeStyle = rgba(PAL.bone, cl * .32 * (1 - ph * .4));
+      c.beginPath(); c.moveTo(cx + Math.cos(ang) * o, cy + Math.sin(ang) * o); c.lineTo(cx + Math.cos(ang) * inn, cy + Math.sin(ang) * inn); c.stroke();
+    }
+  }
+  c.drawImage(A.cityDuskMid, -300, 1080 - 330);
+  const fl = easeIn(inv(13, 16, lt));
+  if (lt > 12.9) {
+    glow(c, cx, cy, 20 + fl * 2600, '#f4f2ed', Math.min(1, .55 + fl));
+    c.restore(); c.fillStyle = `rgba(242,240,235,${fl * fl})`; c.fillRect(0, 0, W, H); return;
+  }
+  c.restore();
+};
+
+DRAW.ch0_flash = (c, lt) => {
+  if (lt < 3.5) {
+    fill(c, '#f2f0eb');
+    const g = c.createRadialGradient(960, 440, 100, 960, 540, 1200); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(200,196,188,.35)');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+  } else fill(c, '#000');
+};
+
+DRAW.ch0_message = (c, lt) => {
+  fill(c, '#020303');
+  const fade = 1 - ss(9, 9.8, lt);
+  dtext(c, typed('GLOBAL EMERGENCY NETWORK — BROADCAST 0001', lt, .9, 40), 490, 470, { size: 15, fam: F.mono, weight: 400, color: PAL.frost, alpha: .55 * fade, align: 'left' });
+  c.fillStyle = rgba(PAL.ash, .2 * fade); c.fillRect(490, 496, 940 * ss(.6, 1.6, lt), 1);
+  const msg = 'Over 80% of humanity has perished.';
+  dtext(c, typed(msg, lt, 3.2, 13), 490, 552, { size: 42, fam: F.mono, weight: 400, align: 'left', alpha: fade, cursor: lt > 2.6 ? lt : 0, glow: .25, glowR: 18 });
+};
+
+DRAW.title = (c, lt, d) => {
+  fill(c, '#050607');
+  snow(c, lt, { n: 46, seed: 3, speed: 14, wind: 6, size: 2, alpha: .22 });
+  const a = win(lt, 1.2, 8.4, 2.2, 1.4);
+  dtext(c, 'FROZEN LEGACY', 960, 520, { size: 66, fam: F.disp, weight: 200, track: 28, alpha: a * .95 });
+  const w = 300 * ss(2.2, 4.6, lt);
+  c.fillStyle = rgba(PAL.ash, .35 * a); c.fillRect(960 - w / 2, 580, w, 1);
+};
+
+/* ===== CHAPTER 1 — THE BROADCAST ===== */
+DRAW.ch1_shelter = (c, lt, d) => {
+  fill(c, '#07090b');
+  c.save(); cam(c, 1 + lt * .0045, 0, 0, 960, 520);
+  const on = [1.5, 1.95, 2.45];
+  const Ls = on.map((t0, i) => lt < t0 ? 0 : (ss(t0, t0 + .12, lt) * (1 + .6 * (1 - ss(t0 + .1, t0 + .5, lt)))) * (.78 + .22 * noise1(lt * 6 + i * 10)));
+  const Lavg = (Ls[0] + Ls[1] + Ls[2]) / 3;
+  c.fillStyle = '#090c0e'; c.beginPath(); c.moveTo(0, 0); c.lineTo(W, 0); c.lineTo(1400, 260); c.lineTo(520, 260); c.closePath(); c.fill();
+  c.fillStyle = '#0b0e10'; c.beginPath(); c.moveTo(0, H); c.lineTo(W, H); c.lineTo(1400, 700); c.lineTo(520, 700); c.closePath(); c.fill();
+  c.fillStyle = '#06080a'; c.beginPath(); c.moveTo(0, 0); c.lineTo(520, 260); c.lineTo(520, 700); c.lineTo(0, H); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(W, 0); c.lineTo(1400, 260); c.lineTo(1400, 700); c.lineTo(W, H); c.closePath(); c.fill();
+  c.fillStyle = '#0e1316'; c.fillRect(520, 260, 880, 440);
+  c.strokeStyle = 'rgba(183,191,196,.05)'; c.lineWidth = 2;
+  for (let i = 1; i < 7; i++) { const k = 1 - Math.pow(1 - i / 7, 1.6); c.beginPath(); c.moveTo(lerp(0, 520, k), lerp(0, 260, k)); c.lineTo(lerp(W, 1400, k), lerp(0, 260, k)); c.stroke(); }
+  glow(c, 960, 470, 760, '#a9b6bf', .12 * Lavg);
+  glow(c, 960, 820, 820, '#9aa7b0', .07 * Lavg);
+  [640, 880, 1120].forEach((x, i) => {
+    const L = Ls[i];
+    c.fillStyle = '#040506'; c.fillRect(x - 14, 386, 208, 168);
+    c.fillStyle = mixHex('#0b0f12', '#7c8992', L * .85); c.fillRect(x, 400, 180, 135);
+    if (L > 0) { staticNoise(c, lt + i, x, 400, 180, 135, .12 * L); dtext(c, 'EMERGENCY', x + 90, 468, { size: 13, fam: F.mono, weight: 400, color: '#0b0e10', alpha: .7 * L, track: 3 }); }
+    glow(c, x + 90, 468, 260, '#b9c5cd', .1 * L);
+  });
+  for (let row = 0; row < 3; row++) {
+    const y = 820 + row * 140, s = 2.3 + row * 1.15, n = 6 - row;
+    for (let k = 0; k < n; k++) {
+      const x = 960 + (k - (n - 1) / 2) * (300 + row * 120) + (hash(row * 10 + k) - .5) * 60;
+      figure(c, x, y + 60, s, FIG.HUMAN, { sit: true, back: true, color: '#030405', headTilt: (hash(k + row) - .5) * .15 });
+    }
+  }
+  c.restore();
+};
+
+function paintAnchor(g, lt) {
+  const gr = g.createLinearGradient(0, 0, 0, 480); gr.addColorStop(0, '#2d353a'); gr.addColorStop(1, '#12171b');
+  g.fillStyle = gr; g.fillRect(0, 0, 640, 480);
+  g.fillStyle = 'rgba(200,210,215,.05)'; for (let i = 0; i < 6; i++) g.fillRect(60 + i * 100, 40, 2, 300);
+  const shake = lt > 9 ? inv(9, 12, lt) : 0;
+  const jx = (noise1(lt * 1.7) - .5) * 8 + (noise1(lt * 9) - .5) * 7 * shake, jr = (noise1(lt * 1.1 + 4) - .5) * .035;
+  g.save(); g.translate(320 + jx, 330); g.rotate(jr); g.fillStyle = '#0a0d0f';
+  g.beginPath(); g.moveTo(-190, 160); g.bezierCurveTo(-180, 40, -110, 20, -40, 4); g.lineTo(40, 4); g.bezierCurveTo(110, 20, 180, 40, 190, 160); g.closePath(); g.fill();
+  g.fillRect(-24, -40, 48, 50);
+  g.beginPath(); g.ellipse(0, -110, 54, 68, 0, 0, TAU); g.fill();
+  g.restore();
+  g.fillStyle = 'rgba(8,10,12,.88)'; g.fillRect(0, 384, 640, 60);
+  g.fillStyle = 'rgba(233,229,218,.9)'; g.font = font(19, F.mono, 400); g.textBaseline = 'middle'; g.textAlign = 'left';
+  g.fillText('EMERGENCY BROADCAST', 26, 404);
+  g.fillStyle = 'rgba(141,154,164,.8)'; g.font = font(12, F.mono, 400); g.fillText('LIVE · ALL FREQUENCIES · SHELTER NETWORK', 26, 427);
+  if (Math.floor(lt * 2) % 2 === 0) { g.fillStyle = 'rgba(233,229,218,.8)'; g.fillRect(600, 398, 12, 12); }
+}
+DRAW.ch1_anchor = (c, lt, d) => {
+  fill(c, '#040506');
+  c.save(); cam(c, 1 + lt * .003);
+  crtBezel(c, 460, 110, 1000, 750, 1);
+  const g = A.crt.getContext('2d');
+  if (lt < 12.2) paintAnchor(g, lt); else staticNoise(g, lt, 0, 0, 640, 480, 1);
+  crtBlit(c, lt, 460, 110, 1000, 750, { tear: lt > 10.4 ? ss(10.4, 12.2, lt) : 0 });
+  glow(c, 960, 1000, 700, '#9aa7b0', .05);
+  c.restore();
+};
+DRAW.ch1_static = (c, lt) => {
+  fill(c, '#000');
+  if (lt >= 3.5) return;
+  c.save(); cam(c, 1.042);
+  crtBezel(c, 460, 110, 1000, 750, 1);
+  staticNoise(A.crt.getContext('2d'), lt, 0, 0, 640, 480, 1);
+  crtBlit(c, lt, 460, 110, 1000, 750, { tear: .35 });
+  c.restore();
+};
+
+/* ===== CHAPTER 2 — LARRY'S FAMILY ===== */
+function bunkerRoom(c, lt, L) {
+  vgrad(c, 0, 0, 822, W, [[0, '#0b0f12'], [1, '#1a2025']]);
+  vgrad(c, 0, 820, 1080, W, [[0, '#13181c'], [1, '#07090b']]);
+  c.fillStyle = 'rgba(183,191,196,.05)'; c.fillRect(0, 820, W, 2);
+  c.fillStyle = 'rgba(0,0,0,.45)'; c.fillRect(0, 150, W, 9); c.fillRect(0, 176, W, 6);
+  c.strokeStyle = '#020304'; c.lineWidth = 2; c.beginPath(); c.moveTo(1000, 0); c.lineTo(1000, 248); c.stroke();
+  glow(c, 1000, 262, 860, '#d6d2c6', .22 * L);
+  glow(c, 1000, 262, 90, '#efeadf', .55 * L);
+  c.fillStyle = rgba('#f1ece1', .85 * L + .1); c.beginPath(); c.ellipse(1000, 262, 10, 13, 0, 0, TAU); c.fill();
+}
+DRAW.ch2_room = (c, lt, d) => {
+  fill(c, '#050607');
+  const L = (.9 + .1 * noise1(lt * 2.3)) * (hash(Math.floor(lt * 9)) < .02 ? .7 : 1);
+  c.save(); cam(c, 1 + lt * .0035, 0, 0, 980, 760);
+  bunkerRoom(c, lt, L);
+  shadow(c, 640, 926, 260, .3); shadow(c, 970, 985, 110); shadow(c, 1420, 994, 90);
+  c.fillStyle = '#0c0f12'; c.beginPath(); c.roundRect(430, 884, 420, 42, 6); c.fill();
+  c.fillStyle = '#050607';
+  c.beginPath(); c.ellipse(575, 878, 84, 15, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(480, 868, 14, 0, TAU); c.fill();
+  c.beginPath(); c.ellipse(712, 880, 74, 14, 0, 0, TAU); c.fill(); c.beginPath(); c.arc(800, 870, 13, 0, TAU); c.fill();
+  c.fillStyle = '#0a0c0f'; c.beginPath(); c.roundRect(505, 864, 300, 22, 8); c.fill();
+  c.fillStyle = 'rgba(214,210,198,.05)'; c.fillRect(505, 864, 300, 2);
+  c.fillStyle = '#090b0d'; c.fillRect(925, 920, 100, 62);
+  figure(c, 965, 978, 2.45, FIG.HUMAN, { sit: true, flip: true, headTilt: .28, color: '#040506' });
+  figure(c, 1420, 992, 2.75, FIG.HUMAN, { flip: true, pack: true, lean: -.15, color: '#030405', headTilt: .08 });
+  for (let i = 0; i < 70; i++) {
+    const x = 1000 + (hash(i) - .5) * 760 + Math.sin(lt * .2 + i) * 18, y = 300 + mod(hash(i * 3) * 700 - lt * (3 + hash(i) * 5), 700);
+    const dd = Math.hypot(x - 1000, y - 262); c.fillStyle = rgba(PAL.bone, .22 * L * clamp(1 - dd / 520)); c.fillRect(x, y, 2, 2);
+  }
+  c.restore();
+};
+DRAW.ch2_father = (c, lt, d) => {
+  fill(c, '#040506');
+  const ty = ease(inv(0, d, lt)) * 280, L = 1 - .45 * ss(8, 12.5, lt);
+  c.save(); c.translate(0, ty);
+  vgrad(c, 560, -500, 1300, 800, [[0, '#050709'], [1, '#12171b']]);
+  c.fillStyle = '#07090b'; c.fillRect(0, -500, 560, 1800); c.fillRect(1360, -500, 560, 1800);
+  c.fillStyle = 'rgba(183,191,196,.04)'; c.fillRect(558, -500, 2, 1800); c.fillRect(1360, -500, 2, 1800);
+  glow(c, 960, 1160, 760, '#bfc6c9', .14 * L);
+  c.fillStyle = '#020304'; c.fillRect(852, -420, 10, 1600); c.fillRect(1058, -420, 10, 1600);
+  for (let y = -400; y < 1200; y += 72) { c.fillRect(858, y, 206, 7); c.fillStyle = rgba(PAL.ash, .05 * L); c.fillRect(858, y, 206, 1); c.fillStyle = '#020304'; }
+  c.fillStyle = '#020304'; c.fillRect(780, -470, 360, 46);
+  c.fillStyle = rgba(PAL.ash, .07); c.fillRect(780, -470, 360, 1); c.fillRect(780, -425, 360, 1);
+  // empty coat on a hook
+  c.save(); c.translate(690, 520); c.rotate(.012 * Math.sin(lt * .5));
+  c.fillStyle = '#030405'; c.fillRect(-2, -18, 4, 20);
+  c.beginPath(); c.moveTo(0, 0); c.lineTo(-52, 34); c.lineTo(-76, 290); c.lineTo(78, 290); c.lineTo(54, 34); c.closePath(); c.fill();
+  c.strokeStyle = '#030405'; c.lineWidth = 24; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(-48, 44); c.lineTo(-64, 250); c.stroke(); c.beginPath(); c.moveTo(48, 44); c.lineTo(62, 250); c.stroke();
+  c.strokeStyle = rgba(PAL.ash, .06 * L); c.lineWidth = 1.5; c.beginPath(); c.moveTo(0, 6); c.lineTo(-6, 120); c.stroke();
+  c.restore();
+  c.restore();
+};
+DRAW.ch2_supplies = (c, lt, d) => {
+  fill(c, '#030405');
+  const flick = lt > 10.2 && hash(Math.floor(lt * 12)) < .25 ? .5 : 1;
+  const L = (1 - .78 * ss(6.5, 12.6, lt)) * flick;
+  c.save(); cam(c, 1.02 + lt * .002);
+  vgrad(c, 0, 0, H, W, [[0, '#0b0f12'], [1, '#141a1f']]);
+  glow(c, 960, 60, 980, '#d6d2c6', .2 * L);
+  c.fillStyle = rgba('#f1ece1', .7 * L + .05); c.beginPath(); c.ellipse(960, 60, 9, 12, 0, 0, TAU); c.fill();
+  c.fillStyle = '#06080a'; c.fillRect(510, 220, 16, 780); c.fillRect(1394, 220, 16, 780);
+  const shelves = [430, 650, 870];
+  shelves.forEach(y => { c.fillStyle = '#07090b'; c.fillRect(500, y, 920, 13); c.fillStyle = rgba(PAL.bone, .07 * L); c.fillRect(500, y, 920, 1); });
+  const N = 27, order = [...Array(N).keys()].sort((a, b) => hash(a * 13.1) - hash(b * 13.1));
+  const rank = []; order.forEach((k, i) => rank[k] = i);
+  for (let k = 0; k < N; k++) {
+    const s = Math.floor(k / 9), j = k % 9, y = shelves[s];
+    const x = 560 + j * 92 + hash(k * 3.3) * 10, tv = 1.1 + rank[k] * .42;
+    const a = rank[k] >= 24 ? 1 : 1 - ss(tv, tv + .5, lt); if (a <= 0) continue;
+    c.globalAlpha = a;
+    if (hash(k * 7.7) < .62) {
+      c.fillStyle = '#0d1114'; c.beginPath(); c.roundRect(x, y - 72, 56, 72, 5); c.fill();
+      c.fillStyle = rgba(PAL.ash, .1 * L); c.fillRect(x + 3, y - 72, 50, 2); c.fillStyle = rgba(PAL.ash, .04 * L); c.fillRect(x, y - 50, 56, 20);
+    } else {
+      c.fillStyle = '#0c1013'; c.beginPath(); c.roundRect(x, y - 88, 50, 88, 9); c.fill();
+      c.fillStyle = '#07090b'; c.fillRect(x + 6, y - 96, 38, 10); c.fillStyle = rgba(PAL.ash, .08 * L); c.fillRect(x + 8, y - 80, 3, 60);
+    }
+    c.globalAlpha = 1;
+  }
+  c.restore();
+};
+
+/* ===== CHAPTER 3 — THE SIGNAL ===== */
+function scopeWave(c, lt, x, y, w, h, o) {
+  c.fillStyle = '#070a0c'; c.fillRect(x, y, w, h);
+  c.strokeStyle = 'rgba(141,154,164,.08)'; c.lineWidth = 1;
+  for (let gx = x; gx <= x + w; gx += 40) { c.beginPath(); c.moveTo(gx, y); c.lineTo(gx, y + h); c.stroke(); }
+  for (let gy = y; gy <= y + h; gy += 40) { c.beginPath(); c.moveTo(x, gy); c.lineTo(x + w, gy); c.stroke(); }
+  const mid = y + h / 2, N = Math.floor(w / 2), fr = Math.floor(lt * 30);
+  c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip();
+  c.strokeStyle = rgba('#d3d9db', .85); c.lineWidth = 1.6; c.shadowColor = 'rgba(211,217,219,.6)'; c.shadowBlur = 8;
+  c.beginPath();
+  for (let i = 0; i <= N; i++) {
+    const u = i / N;
+    let v = (hash(i * .91 + fr * 1.37) - .5) * o.noise + Math.sin(u * 40 + lt * 21) * o.sig * h * .22 * Math.sin(u * Math.PI);
+    if (o.pulse) { const p = mod(u * 3 - lt * .9, 1); v += (p < .035 ? -Math.sin(p / .035 * Math.PI) * h * .34 : 0) * o.pulse; }
+    const px = x + i * 2, py = mid + v; i ? c.lineTo(px, py) : c.moveTo(px, py);
+  }
+  c.stroke(); c.restore();
+}
+DRAW.ch3_radio = (c, lt, d) => {
+  fill(c, '#030405');
+  c.save(); cam(c, 1 + lt * .004, 0, 0, 960, 560);
+  c.fillStyle = '#131a1e'; c.beginPath(); c.roundRect(260, 170, 1400, 760, 14); c.fill();
+  c.strokeStyle = 'rgba(183,191,196,.07)'; c.lineWidth = 2; c.stroke();
+  glow(c, 520, 220, 1100, '#c9cfd2', .07);
+  [[290, 200], [1630, 200], [290, 900], [1630, 900]].forEach(([x, y]) => { c.fillStyle = '#0a0d10'; c.beginPath(); c.arc(x, y, 7, 0, TAU); c.fill(); });
+  dtext(c, 'RX-7  ·  LONG-RANGE RECEIVER', 300, 222, { size: 13, fam: F.mono, weight: 400, color: PAL.frost, alpha: .5, align: 'left', track: 3 });
+  c.fillStyle = '#0a0e11'; c.beginPath(); c.roundRect(400, 290, 600, 345, 10); c.fill();
+  const cx = 700, cy = 610, R = 262;
+  for (let i = 0; i <= 60; i++) {
+    const a = lerp(Math.PI * 1.15, Math.PI * 1.85, i / 60), r2 = i % 5 ? 250 : 238;
+    c.strokeStyle = rgba(PAL.ash, i % 5 ? .25 : .45); c.lineWidth = i % 5 ? 1 : 1.6;
+    c.beginPath(); c.moveTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); c.lineTo(cx + Math.cos(a) * R, cy + Math.sin(a) * R); c.stroke();
+  }
+  ['530', '600', '700', '800', '1000', '1200', '1600'].forEach((s, i) => {
+    const a = lerp(Math.PI * 1.15, Math.PI * 1.85, i / 6); dtext(c, s, cx + Math.cos(a) * 212, cy + Math.sin(a) * 212, { size: 13, fam: F.mono, weight: 400, color: PAL.ash, alpha: .45 });
+  });
+  const found = ss(7, 9, lt);
+  const k = lerp(clamp(.12 + .76 * noise1(lt * .7 + 3)), .615 + .006 * Math.sin(lt * 3), found);
+  const na = lerp(Math.PI * 1.15, Math.PI * 1.85, k);
+  c.strokeStyle = rgba(PAL.bone, .9); c.lineWidth = 2; c.beginPath(); c.moveTo(cx, cy); c.lineTo(cx + Math.cos(na) * 255, cy + Math.sin(na) * 255); c.stroke();
+  c.fillStyle = '#05070a'; c.beginPath(); c.arc(cx, cy, 16, 0, TAU); c.fill();
+  const burst = lt > 7 && mod(lt, 2.3) < .7 ? 1 : 0;
+  scopeWave(c, lt, 1080, 300, 480, 330, { noise: 70, sig: burst * .9 + .05 });
+  c.fillStyle = rgba(PAL.bone, burst ? .85 : .12); c.beginPath(); c.arc(1110, 690, 7, 0, TAU); c.fill();
+  dtext(c, 'SIGNAL', 1130, 690, { size: 12, fam: F.mono, weight: 400, color: PAL.frost, alpha: .5, align: 'left', track: 3 });
+  [[560, 790, lt * .35], [840, 790, -k * 6]].forEach(([x, y, r]) => {
+    c.fillStyle = '#0a0d10'; c.beginPath(); c.arc(x, y, 46, 0, TAU); c.fill(); c.strokeStyle = 'rgba(183,191,196,.1)'; c.lineWidth = 2; c.stroke();
+    c.strokeStyle = rgba(PAL.ash, .5); c.beginPath(); c.moveTo(x, y); c.lineTo(x + Math.cos(r) * 38, y + Math.sin(r) * 38); c.stroke();
+  });
+  c.restore();
+};
+DRAW.ch3_pattern = (c, lt, d) => {
+  fill(c, '#030405');
+  c.save(); cam(c, 1 + lt * .003);
+  const msgOn = ss(11.6, 12.6, lt);
+  c.strokeStyle = 'rgba(183,191,196,.08)'; c.lineWidth = 2; c.strokeRect(140, 210, 1020, 640);
+  scopeWave(c, lt, 140, 210, 1020, 640, { noise: lerp(130, 12, msgOn), sig: lt < 11.6 ? .5 + .5 * Math.sin(lt * 1.7) : .05, pulse: msgOn });
+  const la = 1 - msgOn * .7;
+  dtext(c, 'RX LOG', 1240, 236, { size: 14, fam: F.mono, weight: 400, color: PAL.frost, alpha: .5 * la, align: 'left', track: 5 });
+  const lines = [
+    [5.6, '> 0412   47.36N   08.54E', 'COORDINATES'], [6.9, '> 0413   DO NOT ASCEND — REPEAT', 'WARNING'],
+    [8.1, '> 0414   35.68N  139.69E', 'COORDINATES'], [9.2, '> 0415   ...STAY BELOW...', 'WARNING'], [10.3, '> 0416   [ PATTERN REPEATS ]', '']
+  ];
+  lines.forEach(([t0, s, tag], i) => {
+    const y = 300 + i * 62;
+    dtext(c, typed(s, lt, t0, 30), 1240, y, { size: 19, fam: F.mono, weight: 400, alpha: .9 * la, align: 'left' });
+    if (tag && lt > t0 + .6) dtext(c, tag, 1262, y + 24, { size: 11, fam: F.mono, weight: 400, color: PAL.frost, alpha: .45 * la * ss(t0 + .6, t0 + 1, lt), align: 'left', track: 4 });
+  });
+  c.restore();
+  if (msgOn > 0) {
+    c.fillStyle = `rgba(2,3,3,${.62 * msgOn})`; c.fillRect(0, 0, W, H);
+    dtypeC(c, 'The surface is not empty.', lt, 12.5, 11, 960, 540, { size: 52, alpha: 1 - ss(17.2, 17.9, lt), cursor: true, glow: .3, glowR: 20 });
+  }
+};
+
+/* ===== CHAPTER 4 — THE SURFACE ===== */
+DRAW.ch4_hatch = (c, lt, d) => {
+  fill(c, '#030405');
+  const open = ease(inv(2.5, 5.2, lt)), cx = 960, cy = 470;
+  const g = c.createRadialGradient(cx, cy, 40, cx, cy, 1100); g.addColorStop(0, '#11161a'); g.addColorStop(1, '#020303'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+  for (let i = 1; i < 16; i++) { c.strokeStyle = rgba(PAL.ash, .035 + .05 * open * (1 - i / 16)); c.lineWidth = 2; c.beginPath(); c.arc(cx, cy, 150 + i * i * 6.5, 0, TAU); c.stroke(); }
+  c.strokeStyle = '#010202'; c.lineWidth = 12; c.beginPath(); c.moveTo(740, 1100); c.lineTo(900, 600); c.moveTo(1180, 1100); c.lineTo(1020, 600); c.stroke();
+  for (let k = 0; k < 9; k++) { const u = Math.pow(k / 9, 1.4), y = lerp(1080, 610, u); c.lineWidth = lerp(10, 3, u); c.beginPath(); c.moveTo(lerp(740, 900, u), y); c.lineTo(lerp(1180, 1020, u), y); c.stroke(); }
+  c.fillStyle = mixHex('#11161a', '#a2adb3', open); c.beginPath(); c.arc(cx, cy, 150, 0, TAU); c.fill();
+  glow(c, cx, cy, 180 + open * 1150, '#d9dee0', .04 + open * .45);
+  c.save(); c.translate(cx + open * 250, cy - open * 30); c.scale(Math.max(.06, 1 - open * .9), 1);
+  c.fillStyle = '#040506'; c.beginPath(); c.arc(0, 0, 152, 0, TAU); c.fill();
+  c.strokeStyle = rgba(PAL.ash, .12); c.lineWidth = 3; c.stroke();
+  c.fillStyle = '#020303'; c.fillRect(-60, -8, 120, 16);
+  c.restore();
+  for (let i = 0; i < 150; i++) {
+    const ph = mod(lt * .22 + hash(i), 1), r = ph * ph * 950, a = hash(i * 3) * TAU, s = 1 + ph * 4.5;
+    c.fillStyle = rgba(PAL.bone, open * ph * .75); c.fillRect(cx + Math.cos(a) * r, cy + Math.sin(a) * r * .8, s, s);
+  }
+};
+DRAW.ch4_world = (c, lt, d) => {
+  fill(c, '#000');
+  let up = lerp(0, 420, ease(inv(10, 14.4, lt))); up = lerp(up, 140, ease(inv(20, 23.6, lt)));
+  const pan = lt * 9;
+  c.save(); c.translate(0, up);
+  frozenSky(c, -760, 800);
+  wrongSun(c, lt, 1250 - pan * .08, -240, 54, 1);
+  brokenSky(c, lt, 1);
+  fogBand(c, lt, 560, 300, .22, 6);
+  const fx = -300 - pan * .35;
+  c.drawImage(A.cityFrozFar, fx, 790 - 480);
+  const roofs = A.cityFrozFar.roofs; let best = null;
+  for (const r of roofs) { const sx = fx + r.x; if (sx > 1330 && sx < 1650 && (!best || r.y < best.y)) best = r; }
+  if (best) { const wa = ss(20.4, 22, lt); if (wa > 0) { c.globalAlpha = wa; figure(c, fx + best.x, 790 - 480 + best.y, .55, FIG.G2, { color: '#11171b' }); c.globalAlpha = 1; } }
+  fogBand(c, lt, 640, 260, .16, 10, 400);
+  c.drawImage(A.cityFrozMid, -420 - pan * .7, 830 - 560);
+  vgrad(c, -100, 822, 1400, W + 200, [[0, '#6c777e'], [.4, '#8b959b'], [1, '#a4adb2']]);
+  c.fillStyle = 'rgba(220,226,229,.18)';
+  for (let i = 0; i < 6; i++) { c.beginPath(); c.ellipse(mod(i * 420 - pan * 1.0, 2400) - 240, 900 + hash(i) * 120, 260, 22, 0, 0, TAU); c.fill(); }
+  shadow(c, 620, 1012, 110, .25);
+  figure(c, 620, 1012, 2.3, FIG.HUMAN, { pack: true, color: '#07090b', lean: .12, headTilt: lt > 10 && lt < 20 ? -.25 * ss(10, 12, lt) * (1 - ss(19, 21, lt)) : 0 });
+  breath(c, lt, 632, 1012 - 92 * 2.3, 1, 3.4, .22);
+  snow(c, lt, { n: 220, seed: 41, speed: 55, wind: 70, size: 2.2, alpha: .55, y0: -up - 40, h: H + 80 });
+  c.restore();
+  snow(c, lt, { n: 55, seed: 42, speed: 110, wind: 130, size: 4.5, alpha: .55 });
+};
+
+/* ===== CHAPTER 5 — THE CREATURES ===== */
+DRAW.ch5_g1 = (c, lt, d) => {
+  fill(c, '#0c1013');
+  c.save(); cam(c, 1.03 + lt * .002, -lt * 4);
+  vgrad(c, -100, -100, 780, W + 200, [[0, '#0e1317'], [1, '#262e34']]);
+  vgrad(c, -100, 780, 1200, W + 200, [[0, '#1a2025'], [1, '#090b0d']]);
+  c.drawImage(A.cityFrozDark, -200, 780 - 600);
+  fogBand(c, lt, 360, 540, .24, 8);
+  const xs = [380, 700, 950, 1210, 1470, 1720], zs = [.3, .85, .5, 1, .62, .2];
+  const order = [0, 1, 2, 3, 4, 5].sort((a, b) => zs[a] - zs[b]);
+  for (const i of order) {
+    const z = zs[i], y = 820 + z * 175, s = 1.15 + z * 1.65;
+    const x = xs[i] - lt * (5 + i * 2.2) + (noise1(lt * .45 + i * 13) - .5) * 70;
+    const tw = noise1(lt * .8 + i * 3) > .72 ? lt * 2.6 : 0;
+    figure(c, x, y, s, FIG.G1, { walk: lt * 2.1 * (.6 + hash(i) * .8) + i, stride: .2, flip: true, jitter: tw, color: mixHex('#05070a', '#252e35', (1 - z) * .85) });
+  }
+  fogBand(c, lt, 640, 440, .17, 18, 300);
+  c.restore();
+  snow(c, lt, { n: 90, seed: 51, speed: 16, wind: -12, size: 2.2, alpha: .3, color: PAL.ash });
+  const a = ss(7.5, 8.8, lt) * (1 - ss(13.1, 13.9, lt));
+  dtext(c, 'G1', 168, 300, { size: 150, fam: F.disp, weight: 200, align: 'left', alpha: .85 * a });
+  c.fillStyle = rgba(PAL.ash, .4 * a); c.fillRect(176, 372, 240 * a, 1);
+  dtext(c, 'MUTATED HUMANS', 176, 404, { size: 18, fam: F.mono, weight: 400, track: 7, align: 'left', alpha: .65 * a, color: PAL.ash });
+};
+DRAW.ch5_g2 = (c, lt, d) => {
+  vgrad(c, 0, 0, 720, W, [[0, '#3a444c'], [1, '#262e34']]);
+  vgrad(c, 0, 718, H, W, [[0, '#20272c'], [1, '#0c1013']]);
+  fogBand(c, lt, 260, 620, .22, 5);
+  const D = Math.min(lt, 13.5) + Math.max(0, lt - 19.5);
+  const step = D * 2.6, turn = ss(16.5, 17.1, lt) * (1 - ss(19, 19.5, lt));
+  const gridA = .1 * ss(16.5, 18, lt);
+  const rows = [];
+  for (let r = 3; r >= 0; r--) {
+    const sR = (2.05 - r * .4) * (1 + D * .012), yR = 1005 - r * 92 + D * 2.2, sp = 128 * sR;
+    rows.push([r, sR, yR, sp]);
+    const col = mixHex('#06080a', '#323c43', r * .24);
+    for (let k = 0; k < 7; k++) {
+      const x = 960 + (k - 3) * sp;
+      figure(c, x, yR, sR, FIG.G2, { walk: step, stride: .17, color: col, headTilt: turn * .5, lean: turn * .4 });
+    }
+  }
+  if (gridA > 0) {
+    c.strokeStyle = rgba(PAL.bone, gridA); c.lineWidth = 1;
+    rows.forEach(([r, sR, yR, sp]) => { c.beginPath(); c.moveTo(960 - 3 * sp, yR); c.lineTo(960 + 3 * sp, yR); c.stroke(); });
+    for (let k = 0; k < 7; k++) { c.beginPath(); rows.forEach(([r, sR, yR, sp], i) => { const x = 960 + (k - 3) * sp; i ? c.lineTo(x, yR) : c.moveTo(x, yR); }); c.stroke(); }
+  }
+  fogBand(c, lt, 700, 380, .14, 9, 500);
+  const a = ss(.8, 2, lt) * (1 - ss(5.2, 6, lt));
+  dtext(c, 'G2', 1752, 300, { size: 150, fam: F.disp, weight: 200, align: 'right', alpha: .85 * a });
+  c.fillStyle = rgba(PAL.ash, .4 * a); c.fillRect(1752 - 300 * a, 372, 300 * a, 1);
+  dtext(c, 'UNKNOWN · ORGANIZED', 1752, 404, { size: 18, fam: F.mono, weight: 400, track: 7, align: 'right', alpha: .65 * a, color: PAL.ash });
+};
+
+/* ===== THERMAL CORE SYSTEM ===== */
+DRAW.core_schematic = (c, lt, d) => {
+  fill(c, '#080b0d');
+  c.lineWidth = 1;
+  for (let x = 0; x <= W; x += 40) { c.strokeStyle = x % 200 === 0 ? 'rgba(141,154,164,.075)' : 'rgba(141,154,164,.035)'; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.stroke(); }
+  for (let y = 0; y <= H; y += 40) { c.strokeStyle = y % 200 === 0 ? 'rgba(141,154,164,.075)' : 'rgba(141,154,164,.035)'; c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke(); }
+  dtext(c, 'SYS  ·  SURFACE-ENTITY TECHNOLOGY  ·  REF 07', 120, 104, { size: 14, fam: F.mono, weight: 400, color: PAL.frost, alpha: .55, align: 'left', track: 3 });
+  dtext(c, 'THERMAL CORE', 120, 166, { size: 54, fam: F.disp, weight: 200, track: 16, align: 'left', alpha: ss(.3, 1.6, lt) });
+  const cx = 690, cy = 570;
+  const fr = lerp(230, 400, ease(inv(2, 6, lt))), fa = ss(2, 3, lt);
+  glow(c, cx, cy, fr * 1.05, PAL.amber, .07 * fa);
+  c.setLineDash([6, 10]); c.lineDashOffset = -lt * 12; c.strokeStyle = rgba(PAL.amber, .38 * fa); c.lineWidth = 1.2; c.beginPath(); c.arc(cx, cy, fr, 0, TAU); c.stroke(); c.setLineDash([]);
+  c.strokeStyle = rgba(PAL.ash, .42); c.lineWidth = 1.5; c.beginPath(); c.arc(cx, cy, 200, 0, TAU); c.stroke();
+  c.strokeStyle = rgba(PAL.ash, .15); c.lineWidth = 1; c.beginPath(); c.arc(cx, cy, 172, 0, TAU); c.stroke();
+  for (let k = 0; k < 3; k++) {
+    const r = 150 - k * 30, rot = lt * .22 * (k + 1) * (k % 2 ? -1 : 1);
+    c.strokeStyle = rgba(PAL.ash, .38 - k * .06); c.lineWidth = 3;
+    for (let s = 0; s < 8; s++) { c.beginPath(); c.arc(cx, cy, r, rot + s * TAU / 8, rot + s * TAU / 8 + .46); c.stroke(); }
+  }
+  c.strokeStyle = 'rgba(141,154,164,.12)'; c.lineWidth = 1; c.beginPath(); c.moveTo(cx - 270, cy); c.lineTo(cx + 270, cy); c.moveTo(cx, cy - 270); c.lineTo(cx, cy + 270); c.stroke();
+  const inst = lt > 20 ? .22 * noise1(lt * 7) : 0;
+  glow(c, cx, cy, 150, PAL.amber, .42 * (.85 + .15 * Math.sin(lt * 2.4)) + inst);
+  const cg = c.createRadialGradient(cx - 10, cy - 12, 4, cx, cy, 48); cg.addColorStop(0, '#e6b673'); cg.addColorStop(1, '#6e4a22');
+  c.fillStyle = cg; c.beginPath(); c.arc(cx, cy, 46, 0, TAU); c.fill();
+  c.strokeStyle = rgba(PAL.frost, .4); c.beginPath(); c.moveTo(cx - 200, cy + 300); c.lineTo(cx + 200, cy + 300); c.moveTo(cx - 200, cy + 292); c.lineTo(cx - 200, cy + 308); c.moveTo(cx + 200, cy + 292); c.lineTo(cx + 200, cy + 308); c.stroke();
+  dtext(c, 'Ø 0.42 m', cx, cy + 326, { size: 12, fam: F.mono, weight: 400, color: PAL.frost, alpha: .55 });
+  const notes = [
+    [2.0, '01', 'CREATES A PERSONAL THERMAL FIELD', 330, [cx + fr * .72, cy - fr * .69]],
+    [6.0, '02', 'ALLOWS SURVIVAL IN EXTREME COLD', 410, [cx + 200 * .8, cy - 120]],
+    [10.0, '03', 'BIOLOGICALLY INCOMPATIBLE WITH NORMAL HUMANS', 490, [cx + 40, cy - 20]]
+  ];
+  notes.forEach(([t0, n, s, y, [ax, ay]]) => {
+    const a = ss(t0, t0 + .5, lt); if (a <= 0) return;
+    c.strokeStyle = rgba(PAL.frost, .4 * a); c.lineWidth = 1; c.beginPath(); c.moveTo(ax, ay); c.lineTo(1040, y); c.lineTo(1070, y); c.stroke();
+    c.fillStyle = rgba(PAL.frost, .7 * a); c.fillRect(ax - 2.5, ay - 2.5, 5, 5);
+    dtext(c, n, 1086, y, { size: 14, fam: F.mono, weight: 400, color: PAL.frost, alpha: .7 * a, align: 'left' });
+    dtext(c, typed(s, lt, t0 + .2, 34), 1130, y, { size: 20, fam: F.mono, weight: 400, alpha: .92 * a, align: 'left' });
+  });
+  const sa = ss(15, 15.6, lt);
+  if (sa > 0) {
+    c.fillStyle = rgba(PAL.amber, .45 * sa); c.fillRect(1086, 612, 640 * sa, 1);
+    dtext(c, 'IF STOLEN', 1086, 642, { size: 15, fam: F.mono, weight: 400, color: PAL.amber, track: 7, align: 'left', alpha: .9 * sa });
+    dtext(c, typed('+   GRANTS THE ABILITY TO SURVIVE', lt, 17, 34), 1086, 700, { size: 20, fam: F.mono, weight: 400, align: 'left', alpha: .92 });
+    dtext(c, typed('−   SLOWLY ALTERS THE MIND AND BODY OF THE USER', lt, 20, 34), 1086, 750, { size: 20, fam: F.mono, weight: 400, color: PAL.amber, align: 'left', alpha: .95 });
+  }
+};
+
+/* ===== CHAPTER 6 — THE FATHER ===== */
+DRAW.ch6_cornered = (c, lt, d) => {
+  fill(c, '#0b0f12');
+  c.save(); cam(c, 1.02 + lt * .003, -lt * 3, 0, 960, 620);
+  vgrad(c, -120, -100, 760, W + 240, [[0, '#13191e'], [.6, '#262f36'], [1, '#444e55']]);
+  c.drawImage(A.cityFrozDark, -340, 760 - 600);
+  fogBand(c, lt, 460, 420, .24, 9);
+  vgrad(c, -120, 756, 1200, W + 240, [[0, '#5a656c'], [.5, '#2b333a'], [1, '#0c1013']]);
+  // ruined concrete wall at left edge cornering Larry
+  c.fillStyle = '#06080a'; c.beginPath(); c.moveTo(-100, -100); c.lineTo(290, -100); c.lineTo(260, 320); c.lineTo(285, 580); c.lineTo(240, 1140); c.lineTo(-100, 1140); c.closePath(); c.fill();
+  c.fillStyle = rgba(PAL.ash, .14); c.fillRect(256, 320, 3, 260);
+  // Larry braced with rifle aimed right
+  shadow(c, 450, 976, 95, .35);
+  figure(c, 450, 976, 2.55, FIG.HUMAN, { pack: true, arms: 'rifle', aim: -.04, lean: -.06, color: '#050709' });
+  breath(c, lt, 468, 976 - 90 * 2.55, 1, 2.2, .25);
+  // flanking G1/G2 shapes stopping in fog; one figure steps forward, then halts
+  const halt = ss(4.2, 6.4, lt);
+  const fWalk = lt < 5.5 ? lt * 1.9 : 5.5 * 1.9;
+  const fx = lerp(1420, 1120, easeOut(inv(0, 5.5, lt)));
+  figure(c, 1590 - lt * 8, 865, 1.85, FIG.G1, { walk: lt * 1.4, stride: .15, flip: true, color: '#1b2228' });
+  figure(c, 1710 - lt * 6, 845, 1.55, FIG.G2, { walk: lt * 1.1, stride: .12, flip: true, color: '#273139' });
+  // The Father — G1 posture, faintly glowing amber core on chest, hesitating
+  shadow(c, fx, 972, 100, .32);
+  figure(c, fx, 972, 2.55, morph(FIG.G1, FIG.HUMAN, .35), { walk: fWalk, stride: .22 * (1 - halt), flip: true, headTilt: -.18 * halt, color: '#080b0e' });
+  glow(c, fx - 12, 972 - 64 * 2.55, 42, PAL.amber, .22 + .08 * Math.sin(lt * 2.6));
+  c.fillStyle = rgba(PAL.amber, .75); c.beginPath(); c.arc(fx - 12, 972 - 64 * 2.55, 4.5, 0, TAU); c.fill();
+  c.restore();
+  snow(c, lt, { n: 180, seed: 61, speed: 46, wind: -48, size: 2.4, alpha: .5 });
+};
+
+DRAW.ch6_exchange = (c, lt, d) => {
+  fill(c, '#070a0c');
+  c.save(); cam(c, 1 + lt * .0025, 0, 0, 960, 540);
+  vgrad(c, -60, -60, H + 60, W + 120, [[0, '#0d1216'], [.55, '#1b2329'], [1, '#090c0f']]);
+  fogBand(c, lt, 240, 620, .16, 6);
+  // Wide two-shot in profile silhouettes — heavy negative space between them
+  // Left: Larry (alive, breath visible, slowly lowers weapon)
+  const lower = ease(inv(5.5, 9.2, lt));
+  const raiseAgain = ease(inv(21.0, 23.2, lt));
+  const aim = lerp(-.03, .58, lower * (1 - raiseAgain));
+  shadow(c, 530, 980, 120, .35);
+  figure(c, 530, 980, 3.05, FIG.HUMAN, { pack: true, arms: 'rifle', aim, color: '#040506', headTilt: lower * .12 * (1 - raiseAgain) });
+  breath(c, lt, 558, 980 - 91 * 3.05, 1, 3.1, .24);
+  // Right: Father — hollow profile rim, dim amber core pulsing weakly on sternum, NO breath
+  const fatherX = 1380;
+  shadow(c, fatherX, 980, 120, .3);
+  const fShape = morph(FIG.HUMAN, FIG.G1, .52);
+  figure(c, fatherX, 980, 3.05, fShape, { flip: true, color: '#06090b', headTilt: .12 + .06 * Math.sin(lt * .5), jitter: lt < 4.5 ? lt : 0 });
+  const coreY = 980 - 63 * 3.05;
+  glow(c, fatherX - 24, coreY, 90, PAL.amber, .24 * (.85 + .15 * Math.sin(lt * 2.1)));
+  c.fillStyle = rgba(PAL.amber, .82); c.beginPath(); c.arc(fatherX - 24, coreY, 5.5, 0, TAU); c.fill();
+  // Subtle close-up inset / ghost profile fade during the father's recognition beat (lt 0..19)
+  const hollowA = win(lt, 1.5, 18.5, 1.8, 1.8) * .16;
+  if (hollowA > 0) {
+    c.globalAlpha = hollowA;
+    profile(c, 1520, 720, 1.15, { flip: true, color: '#080c10', rim: .5, rimCol: PAL.ash, hollow: .45 });
+    c.globalAlpha = 1;
+  }
+  // Thin horizon line
+  c.fillStyle = rgba(PAL.ash, .09); c.fillRect(0, 980, W, 1.5);
+  c.restore();
+  snow(c, lt, { n: 150, seed: 62, speed: 32, wind: -22, size: 2.2, alpha: .42 });
+};
+
+DRAW.ch6_shot = (c, lt, d) => {
+  // 0..3.6 silent hold on empty frost air -> 3.6 muzzle flash (2 frames) -> hard black -> 5.8 quiet amber core in snow
+  if (lt < 3.6) {
+    fill(c, '#040506');
+    snow(c, lt, { n: 55, seed: 63, speed: 18, wind: -10, size: 2, alpha: .22 });
+  } else if (lt < 3.74) {
+    fill(c, '#d8d4c8');
+  } else if (lt < 6.4) {
+    fill(c, '#000');
+  } else {
+    const a = ss(6.4, 8.2, lt);
+    vgrad(c, 0, 0, H, W, [[0, '#07090b'], [.62, '#13191e'], [1, '#1e262c']]);
+    // snow field close-up, thermal core resting on frost, melting a faint dark ring
+    const cx = 960, cy = 640;
+    const take = ease(inv(10.8, 13.4, lt));
+    const coreY = lerp(cy, cy - 220, take);
+    const coreA = 1 - ss(12.2, 13.4, lt);
+    c.fillStyle = rgba('#040608', .55 * a); c.beginPath(); c.ellipse(cx, cy + 16, 130, 26, 0, 0, TAU); c.fill();
+    glow(c, cx, coreY, 240, PAL.amber, .32 * a * coreA * (.9 + .1 * Math.sin(lt * 2.5)));
+    if (coreA > 0) {
+      c.save(); c.globalAlpha = a * coreA;
+      c.strokeStyle = rgba(PAL.ash, .55); c.lineWidth = 2; c.beginPath(); c.arc(cx, coreY, 34, 0, TAU); c.stroke();
+      c.strokeStyle = rgba(PAL.amber, .7); c.lineWidth = 1.5; c.beginPath(); c.arc(cx, coreY, 24, lt * .6, lt * .6 + 4.4); c.stroke();
+      const cg = c.createRadialGradient(cx - 4, coreY - 4, 2, cx, coreY, 18); cg.addColorStop(0, '#efc17c'); cg.addColorStop(1, '#7a5224');
+      c.fillStyle = cg; c.beginPath(); c.arc(cx, coreY, 17, 0, TAU); c.fill();
+      c.restore();
+    }
+    // Larry's gloved silhouette reaching down to pick it up
+    const handY = lerp(240, cy - 12, ease(inv(8.6, 10.7, lt)));
+    const liftY = lerp(handY, 120, take);
+    if (lt > 8.4) {
+      c.fillStyle = '#040506';
+      c.beginPath(); c.moveTo(cx - 26, -40); c.lineTo(cx + 26, -40); c.lineTo(cx + 34, liftY - 26); c.lineTo(cx + 20, liftY + 12); c.lineTo(cx - 22, liftY + 12); c.lineTo(cx - 32, liftY - 26); c.closePath(); c.fill();
+    }
+    snow(c, lt, { n: 120, seed: 64, speed: 26, wind: -14, size: 2.2, alpha: .38 * a });
+  }
+};
+
+/* ===== CHAPTER 7 — THE CHANGE ===== */
+DRAW.ch7_numbing = (c, lt, d) => {
+  fill(c, '#050709');
+  const numb = ease(inv(2, d - 3, lt));
+  c.save(); cam(c, 1 + lt * .0025, 0, 0, 740, 560);
+  vgrad(c, -80, -80, H + 80, W + 160, [[0, '#070a0d'], [1, '#10161b']]);
+  // Warm/amber core light below Larry's profile gradually shifts to cold slate-white as emotion drains
+  const coreCol = mixHex(PAL.amber, PAL.frost, numb * .78);
+  glow(c, 740, 880, 620, coreCol, .24 * (1 - numb * .35));
+  profile(c, 740, 990, 1.55, { color: '#030405', rim: .35 + numb * .2, rimCol: mixHex(PAL.bone, PAL.frost, numb), under: .55 * (1 - numb * .45), underCol: coreCol });
+  // Emotional/biometric wave on the right half: erratic human pulse flattening into quiet regular cadence
+  const wx = 1040, wy = 340, ww = 720, wh = 240;
+  c.strokeStyle = 'rgba(141,154,164,.1)'; c.lineWidth = 1; c.strokeRect(wx, wy, ww, wh);
+  dtext(c, 'AFFECTIVE TELEMETRY · SUBJECT 01', wx, wy - 24, { size: 12, fam: F.mono, weight: 400, color: PAL.frost, alpha: .55, align: 'left', track: 3 });
+  c.save(); c.beginPath(); c.rect(wx, wy, ww, wh); c.clip();
+  c.strokeStyle = rgba(mixHex(PAL.amber, PAL.ash, numb), .8); c.lineWidth = 1.6;
+  c.beginPath();
+  for (let i = 0; i <= 240; i++) {
+    const u = i / 240, x = wx + u * ww;
+    const chaos = (1 - numb) * (Math.sin(u * 26 + lt * 4.2) * 32 + Math.sin(u * 61 - lt * 7.5) * 14);
+    const flat  = Math.sin(u * 12 + lt * 1.4) * (10 * (1 - numb * .75));
+    const y = wy + wh / 2 + chaos + flat;
+    i ? c.lineTo(x, y) : c.moveTo(x, y);
+  }
+  c.stroke(); c.restore();
+  // Three quiet clinical bars draining to zero: FEAR / PAIN / ATTACHMENT
+  const bars = [
+    ['FEAR',       1 - ss(3.0, 9.5, lt),  650],
+    ['PAIN',       1 - ss(6.5, 13.0, lt), 710],
+    ['ATTACHMENT', 1 - ss(10.0, 17.0, lt), 770]
+  ];
+  bars.forEach(([lbl, v, y]) => {
+    dtext(c, lbl, wx, y, { size: 13, fam: F.mono, weight: 400, color: PAL.frost, alpha: .55 + v * .3, align: 'left', track: 4 });
+    c.fillStyle = 'rgba(141,154,164,.12)'; c.fillRect(wx + 190, y - 3, 460, 6);
+    c.fillStyle = rgba(mixHex(PAL.ash, PAL.amber, v), .65); c.fillRect(wx + 190, y - 3, 460 * clamp(v), 6);
+    dtext(c, `${Math.round(clamp(v) * 100)}%`, wx + 670, y, { size: 12, fam: F.mono, weight: 400, color: PAL.ash, alpha: .5, align: 'left' });
+  });
+  c.restore();
+  snow(c, lt, { n: 55, seed: 71, speed: -10, wind: 4, size: 1.8, alpha: .18, color: PAL.frost });
+};
+
+/* ===== CHAPTER 8 — THE UNKNOWN CIVILIZATION (THE ARCHITECTS) ===== */
+DRAW.ch8_architects = (c, lt, d) => {
+  fill(c, '#040608');
+  const panY = ease(inv(0, d, lt)) * 110;
+  c.save(); cam(c, 1 + lt * .0035, 0, -panY * .4, 960, 540);
+  vgrad(c, -120, -200, H + 200, W + 240, [[0, '#070a0d'], [.45, '#11181e'], [1, '#050709']]);
+  // Frozen surface crust high above — subterranean cavernous ceiling
+  c.fillStyle = '#090d10'; c.beginPath(); c.moveTo(-120, -200); c.lineTo(W + 120, -200);
+  for (let x = W + 120; x >= -120; x -= 80) c.lineTo(x, 85 + hash(x) * 65);
+  c.closePath(); c.fill();
+  // Colossal buried monolithic pylons stretching into fog
+  const pylons = [
+    [220, 140, .28], [470, 210, .42], [960, 310, .75], [1450, 200, .42], [1720, 130, .26]
+  ];
+  pylons.forEach(([x, w, dep], idx) => {
+    const col = mixHex('#070a0d', '#1b242b', dep);
+    c.fillStyle = col; c.fillRect(x - w / 2, 110, w, 1080);
+    // geometric recessed slits + dead-amber thermal conduits running vertically
+    c.fillStyle = rgba('#030405', .65);
+    c.fillRect(x - w * .18, 130, w * .36, 980);
+    const pulse = .35 + .65 * Math.max(0, Math.sin(lt * 1.3 + idx * 1.4));
+    c.fillStyle = rgba(PAL.amber, .42 * dep * pulse);
+    c.fillRect(x - 2, 140, 4, 940);
+    glow(c, x, 540, w * 1.2, PAL.amber, .07 * dep * pulse);
+    // horizontal engineering rings across the central spire
+    for (let ry = 240; ry < 980; ry += 95) {
+      c.fillStyle = rgba(PAL.frost, .08 * dep); c.fillRect(x - w / 2 - 14, ry, w + 28, 3);
+    }
+  });
+  // Cross-cavern thermal network bridges
+  c.strokeStyle = rgba(PAL.amber, .22); c.lineWidth = 1.5;
+  [335, 525, 715].forEach((y, i) => {
+    c.beginPath(); c.moveTo(220, y); c.lineTo(1720, y); c.stroke();
+    const px = lerp(220, 1720, mod(lt * .14 + i * .33, 1));
+    glow(c, px, y, 28, PAL.amber, .35);
+    c.fillStyle = rgba(PAL.bone, .8); c.fillRect(px - 3, y - 1.5, 6, 3);
+  });
+  fogBand(c, lt, 520, 560, .28, 7);
+  // Foreground catwalk & tiny Larry silhouette gazing into the megastructure
+  c.fillStyle = '#030405'; c.fillRect(-100, 935, W + 200, 190);
+  c.strokeStyle = rgba(PAL.ash, .18); c.lineWidth = 2; c.beginPath(); c.moveTo(-100, 935); c.lineTo(W + 100, 935); c.moveTo(-100, 882); c.lineTo(W + 100, 882); c.stroke();
+  for (let rx = 40; rx < W; rx += 90) { c.beginPath(); c.moveTo(rx, 882); c.lineTo(rx, 935); c.stroke(); }
+  figure(c, 520, 935, 1.5, FIG.HUMAN, { pack: true, back: true, color: '#020304' });
+  glow(c, 520, 935 - 58 * 1.5, 22, PAL.amber, .25);
+  c.restore();
+  // Quiet clinical title overlay for "The Architects"
+  const ta = win(lt, 9.5, 18.5, 1.8, 1.8);
+  if (ta > 0) {
+    dtext(c, 'THE ARCHITECTS', 960, 240, { size: 50, fam: F.disp, weight: 200, track: 22, alpha: .9 * ta });
+    c.fillStyle = rgba(PAL.amber, .45 * ta); c.fillRect(960 - 140 * ta, 282, 280 * ta, 1);
+    dtext(c, 'PLANETARY ENGINEERING · STATUS: ACTIVE', 960, 312, { size: 14, fam: F.mono, weight: 400, color: PAL.frost, track: 5, alpha: .65 * ta });
+  }
+  snow(c, lt, { n: 80, seed: 81, speed: -14, wind: 6, size: 2, alpha: .22, color: PAL.ash });
+};
+
+/* ===== CHAPTER 9 — THE LONG DESCENT & REVELATION ===== */
+DRAW.ch9_descent = (c, lt, d) => {
+  fill(c, '#030507');
+  // Deep narrowing brutalist corridor, oxygen dropping, core flickering, hallucinations, G2 silhouettes
+  const o2 = clamp(lerp(42, 16, inv(0, d, lt)));
+  const inst = ss(4, d, lt) * (.25 + .75 * noise1(lt * 5.2));
+  const hall = win(lt, 8.5, 14.2, .4, .8) * (.45 + .55 * Math.sin(lt * 7));
+  c.save(); cam(c, 1 + lt * .006, (noise1(lt * 3.1) - .5) * 14 * inst, (noise1(lt * 2.7 + 5) - .5) * 8 * inst);
+  const cx = 960, cy = 500;
+  // Perspective corridor ribs receding into depth
+  for (let i = 14; i >= 1; i--) {
+    const z = mod(i - lt * .55, 14) + .5;
+    const sc = 1 / (z * .26);
+    const rw = Math.min(2600, 380 * sc), rh = Math.min(1800, 260 * sc);
+    const shade = clamp(1 - z / 15);
+    c.strokeStyle = rgba(PAL.ash, .05 + .14 * shade); c.lineWidth = Math.max(1, 2.5 * shade);
+    c.strokeRect(cx - rw / 2, cy - rh / 2, rw, rh);
+    if (i % 3 === 0) {
+      c.fillStyle = rgba(PAL.amber, .06 * shade * (1 - inst * .4));
+      c.fillRect(cx - rw / 2 + 4, cy - rh / 2, 3, rh); c.fillRect(cx + rw / 2 - 7, cy - rh / 2, 3, rh);
+    }
+  }
+  // Collapsing corridor debris falling behind/side
+  if (lt > 12) {
+    const fall = ss(12, 15.5, lt);
+    c.fillStyle = '#050709';
+    for (let k = 0; k < 7; k++) {
+      const rx = 200 + hash(k * 9) * 1500, ry = lerp(-120, 1180, clamp(fall * 1.4 - hash(k) * .4));
+      c.fillRect(rx, ry, 50 + hash(k * 3) * 110, 35 + hash(k * 7) * 70);
+    }
+  }
+  // G2 sentinels advancing silently in distance
+  const g2s = [[840, 620, .8], [1080, 620, .8], [760, 660, 1.05], [1160, 660, 1.05]];
+  g2s.forEach(([x, y, s], i) => {
+    const a = ss(13 + i * .7, 15 + i * .7, lt); if (a <= 0) return;
+    c.globalAlpha = a * .85; figure(c, x, y, s, FIG.G2, { walk: lt * 2.1, stride: .14, color: '#05070a' }); c.globalAlpha = 1;
+  });
+  // Larry walking deeper into the frame (back turned)
+  figure(c, 960, 910, 2.15, FIG.HUMAN, { pack: true, back: true, walk: lt * 2.4, stride: .18, color: '#020304' });
+  glow(c, 960, 910 - 60 * 2.15, 70, PAL.amber, .22 * (1 - .5 * inst));
+  // Subtle hallucination bleed — momentary ghost of the shelter lightbulb & family outline
+  if (hall > .05) {
+    c.globalAlpha = hall * .22;
+    glow(c, 960, 240, 420, '#e6dfd0', .6);
+    profile(c, 580, 780, 1.1, { color: '#0b0e11', rim: .5, rimCol: PAL.bone });
+    profile(c, 1340, 780, 1.1, { flip: true, color: '#0b0e11', rim: .5, rimCol: PAL.bone });
+    c.globalAlpha = 1;
+  }
+  c.restore();
+  // Minimal corner clinical HUD (O2 & Core Stability) — restrained, monochrome/dead amber
+  dtext(c, `O2  ${Math.round(o2)}%`, 110, 92, { size: 15, fam: F.mono, weight: 400, color: o2 < 24 ? PAL.amber : PAL.ash, alpha: .72, align: 'left', track: 3 });
+  c.fillStyle = 'rgba(141,154,164,.14)'; c.fillRect(110, 114, 180, 3);
+  c.fillStyle = rgba(o2 < 24 ? PAL.amber : PAL.ash, .75); c.fillRect(110, 114, 180 * (o2 / 100), 3);
+  dtext(c, `CORE INSTABILITY  ${Math.round(35 + inst * 55)}%`, 110, 144, { size: 12, fam: F.mono, weight: 400, color: PAL.amber, alpha: .6, align: 'left', track: 3 });
+  // Power conduits & containment gates activating in second half (lt 16..24)
+  if (lt > 15.5) {
+    const ga = ss(15.5, 17, lt);
+    const open = ease(inv(17.5, 22.5, lt));
+    c.fillStyle = rgba('#040608', .8 * ga);
+    c.fillRect(0, 0, lerp(960, 120, open), H); c.fillRect(lerp(960, 1800, open), 0, W, H);
+    c.strokeStyle = rgba(PAL.amber, .5 * ga); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(lerp(960, 120, open), 0); c.lineTo(lerp(960, 120, open), H);
+    c.moveTo(lerp(960, 1800, open), 0); c.lineTo(lerp(960, 1800, open), H); c.stroke();
+    dtext(c, open < .85 ? 'CONTAINMENT GATE · RE-ROUTING POWER' : 'CORE CHAMBER ACCESS · UNSEALED', 960, 116, { size: 14, fam: F.mono, weight: 400, color: PAL.ash, track: 5, alpha: .7 * ga });
+  }
+};
+
+DRAW.ch9_chamber = (c, lt, d) => {
+  fill(c, '#030507');
+  const activate = ease(inv(7.5, 11.2, lt));
+  c.save(); cam(c, 1 + lt * .0035, 0, 0, 960, 500);
+  vgrad(c, 0, 0, H, W, [[0, mixHex('#050709', '#111920', activate)], [1, '#040608']]);
+  // Vast silent circular chamber
+  glow(c, 960, 470, 320 + activate * 780, PAL.frost, .05 + activate * .18);
+  c.strokeStyle = rgba(PAL.ash, .07 + activate * .12); c.lineWidth = 1.5;
+  for (let r = 240; r <= 780; r += 180) { c.beginPath(); c.ellipse(960, 860, r, r * .17, 0, 0, TAU); c.stroke(); }
+  // Suspended dormant planetary interface above plinth
+  const iy = 470 + Math.sin(lt * .9) * 6;
+  c.strokeStyle = rgba(PAL.bone, .25 + activate * .6); c.lineWidth = 1.2;
+  c.beginPath(); c.arc(960, iy, 62 + activate * 165, 0, TAU); c.stroke();
+  c.strokeStyle = rgba(PAL.amber, .35 * (1 - activate * .4)); c.beginPath(); c.arc(960, iy, 36, lt * .5, lt * .5 + 4.1); c.stroke();
+  if (activate > .15) holoPlanet(c, lt, 960, iy, 220 * activate, { a: activate, layers: [0, 0, 0, 0] });
+  // Larry alone on floor, reaching toward console
+  shadow(c, 960, 915, 75, .4);
+  figure(c, 960, 915, 1.75, FIG.HUMAN, { pack: true, back: true, arms: lt > 6 && lt < 8.5 ? 'reach' : 'down', color: '#020304' });
+  c.restore();
+};
+
+DRAW.ch9_revelation = (c, lt, d) => {
+  fill(c, '#030507');
+  drawStars(c, .45, lt);
+  // 4 planetary layers reveal sequentially:
+  // L1 thermal networks (1.5..7), L2 surface energy feeds (7..13), L3 orbital control (13..19), L4 stellar sun lattice (19..27)
+  const L1 = ss(1.5, 6.2, lt), L2 = ss(7.0, 12.0, lt), L3 = ss(13.0, 18.0, lt), L4 = ss(19.0, 24.5, lt);
+  const shift = ease(inv(18.5, 22.0, lt));
+  const earthX = lerp(960, 620, shift), earthR = lerp(255, 175, shift);
+  c.save(); cam(c, 1 + lt * .0018);
+  holoPlanet(c, lt, earthX, 515, earthR, { a: 1, rot: lt * .14, layers: [L1, L2, L3, 0] });
+  // L4 stellar-scale sun control model appears on the right, tethered by orbital telemetry line
+  if (L4 > 0) {
+    const sunX = 1360, sunY = 470;
+    c.setLineDash([4, 8]); c.strokeStyle = rgba(PAL.amber, .3 * L4); c.lineWidth = 1;
+    c.beginPath(); c.moveTo(earthX + earthR * 1.15, 515); c.lineTo(sunX - 180, sunY); c.stroke(); c.setLineDash([]);
+    latticeSun(c, lt, sunX, sunY, 108, L4);
+  }
+  // Minimal clinical layer callouts on the left margin
+  const tags = [
+    [1.8,  'LAYER 01 · SUB-CONTINENTAL THERMAL NETWORKS', PAL.amber],
+    [7.4,  'LAYER 02 · SURFACE ENERGY FEED SYSTEMS',      PAL.ash],
+    [13.4, 'LAYER 03 · ORBITAL CONTROL INSTALLATIONS',    PAL.ash],
+    [19.4, 'LAYER 04 · STELLAR-SCALE SOLAR MODEL',        PAL.amber]
+  ];
+  tags.forEach(([t0, txt, col], i) => {
+    const a = ss(t0, t0 + .8, lt); if (a <= 0) return;
+    dtext(c, typed(txt, lt, t0, 38), 110, 108 + i * 32, { size: 13, fam: F.mono, weight: 400, color: col, alpha: .75 * a, align: 'left', track: 3 });
+  });
+  // Small motionless silhouette of Larry in bottom foreground staring upward
+  figure(c, 960, 1035, 1.35, FIG.HUMAN, { back: true, color: '#020304' });
+  c.restore();
+};
+
+DRAW.ch9_history = (c, lt, d) => {
+  fill(c, '#030507');
+  drawStars(c, .55, lt);
+  // Display shifts from data to history: human figure gradually elongating into Architect across 5 evolutionary silhouettes
+  const prog = ease(inv(1.5, d - 3, lt));
+  c.save(); cam(c, 1 + lt * .002);
+  // Background fading natural star -> caged star
+  latticeSun(c, lt, 1460, 320, 88, .75, { warm: 1 - prog, noLattice: prog < .45 });
+  if (prog >= .45) latticeSun(c, lt, 1460, 320, 88, ss(.45, .8, prog));
+  // Evolutionary progression line across the center: Human -> Altered -> Post-Human -> Architect
+  c.strokeStyle = rgba(PAL.frost, .16); c.lineWidth = 1; c.beginPath(); c.moveTo(220, 810); c.lineTo(1700, 810); c.stroke();
+  const steps = 5;
+  for (let i = 0; i < steps; i++) {
+    const k = i / (steps - 1);
+    const rev = ss(k * .72, k * .72 + .22, prog); if (rev <= 0) continue;
+    const x = lerp(330, 1520, k);
+    const p = morph(FIG.HUMAN, FIG.ARCH, k);
+    const sc = lerp(2.2, 2.35, k);
+    const col = mixHex('#b7bfc4', '#1d262e', k * .45);
+    c.globalAlpha = rev * (.35 + .6 * (i === steps - 1 ? 1 : .7));
+    figure(c, x, 810, sc, p, { color: col });
+    if (k >= .5) {
+      glow(c, x, 810 - p.legLen * sc - p.torsoLen * sc * .55, 36, PAL.amber, .22 * rev);
+      c.fillStyle = rgba(PAL.amber, .7 * rev); c.beginPath(); c.arc(x, 810 - p.legLen * sc - p.torsoLen * sc * .55, 3.5, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+  }
+  dtext(c, 'ARCHIVAL RECONSTRUCTION · ORIGIN LINEAGE', 120, 108, { size: 13, fam: F.mono, weight: 400, color: PAL.frost, alpha: .55, align: 'left', track: 4 });
+  c.restore();
+};
+
+DRAW.ch9_observer = (c, lt, d) => {
+  fill(c, '#030507');
+  // 0..5.5: "Observer access granted." -> 5.5..16.5: long silence, close profile of Larry, shock -> understanding -> acceptance
+  const msgFade = win(lt, .6, 6.2, .6, 1.0);
+  if (msgFade > 0) {
+    c.strokeStyle = rgba(PAL.ash, .25 * msgFade); c.lineWidth = 1; c.strokeRect(540, 470, 840, 140);
+    dtext(c, 'SYSTEM VOICE', 960, 498, { size: 12, fam: F.mono, weight: 400, color: PAL.frost, track: 5, alpha: .6 * msgFade });
+    dtypeC(c, 'Observer access granted.', lt, 1.0, 14, 960, 550, { size: 36, alpha: .96 * msgFade, cursor: true, glow: .22, glowR: 14 });
+  }
+  const profA = ss(5.2, 7.6, lt);
+  if (profA > 0) {
+    const accept = ease(inv(8.0, 15.8, lt));
+    c.save(); c.globalAlpha = profA;
+    glow(c, 1180, 480, 740, mixHex(PAL.bone, PAL.frost, accept), .12 * (1 - accept * .3));
+    profile(c, 840, 1040, 1.72, { color: '#030405', rim: .55 - accept * .18, rimCol: PAL.bone, tilt: lerp(-.04, .03, accept) });
+    // Tiny still reflection of the planetary lattice in the negative space ahead of his gaze
+    holoPlanet(c, lt, 1390, 470, 140, { a: .32 * profA, rot: lt * .06, layers: [1, 1, 1, 0] });
+    c.restore();
+  }
+};
+
+DRAW.ch9_breach = (c, lt, d) => {
+  // Sudden clinical dead-amber / oxide security breach -> blast doors closing -> final pathway opening to the Central Core
+  const pulse = .5 + .5 * Math.sin(lt * 7.5);
+  const pathOpen = ease(inv(8.5, 13.5, lt));
+  fill(c, mixHex('#080404', '#160908', pulse * (1 - pathOpen * .75)));
+  // Harsh horizontal alert scan bars (restrained — clinical, not neon)
+  c.fillStyle = rgba(PAL.oxide, .18 * pulse * (1 - pathOpen * .6));
+  c.fillRect(0, 0, W, 110); c.fillRect(0, H - 110, W, 110);
+  // Alert typography (first 8 seconds)
+  const alertA = win(lt, 0, 8.8, .15, 1.2);
+  if (alertA > 0) {
+    c.strokeStyle = rgba(PAL.oxide, .7 * alertA); c.lineWidth = 2; c.strokeRect(430, 390, 1060, 260);
+    c.fillStyle = rgba(PAL.oxide, .9 * alertA * (.55 + .45 * pulse)); c.beginPath(); c.arc(478, 444, 9, 0, TAU); c.fill();
+    dtext(c, 'ALERT: CORE SECURITY BREACH DETECTED', 974, 486, { size: 34, fam: F.mono, weight: 400, color: PAL.bone, track: 3, alpha: alertA });
+    c.fillStyle = rgba(PAL.amber, .5 * alertA); c.fillRect(560, 534, 800, 1);
+    dtext(c, 'G2 UNITS AWAKENING', 960, 586, { size: 28, fam: F.mono, weight: 400, color: PAL.amber, track: 10, alpha: alertA * (.6 + .4 * pulse) });
+  }
+  // Closing perimeter shutters, then central vault opening to reveal the Architect Core shaft
+  if (lt > 7.8) {
+    const gap = lerp(12, 540, pathOpen);
+    glow(c, 960, 540, 280 + pathOpen * 600, PAL.amber, .22 * pathOpen);
+    // Distant Architect Core monolith revealed inside the opened slit
+    c.fillStyle = rgba('#040507', pathOpen);
+    c.fillRect(960 - 28, 120, 56, 840);
+    c.fillStyle = rgba(PAL.amber, .75 * pathOpen); c.fillRect(958, 140, 4, 800);
+    c.fillStyle = '#040506';
+    c.fillRect(0, 0, 960 - gap / 2, H); c.fillRect(960 + gap / 2, 0, 960 - gap / 2, H);
+    c.strokeStyle = rgba(PAL.amber, .45); c.lineWidth = 2;
+    c.beginPath(); c.moveTo(960 - gap / 2, 0); c.lineTo(960 - gap / 2, H);
+    c.moveTo(960 + gap / 2, 0); c.lineTo(960 + gap / 2, H); c.stroke();
+    // Larry silhouetted in the threshold walking toward the Core
+    figure(c, 960, 920, 1.55, FIG.HUMAN, { back: true, walk: lt * 2.0, stride: .14, color: '#010202' });
+  }
+};
+
+/* ===== CHAPTER 10 — THE ENDING ===== */
+DRAW.ch10_activation = (c, lt, d) => {
+  fill(c, '#030507');
+  const tform = ease(inv(2.5, d - 1.5, lt));
+  c.save(); cam(c, 1 + lt * .003, 0, 0, 960, 520);
+  // Central Architect Core chamber: vertical column of dormant rings igniting cleanly in amber -> frost bone
+  const coreCol = mixHex(PAL.amber, PAL.ash, tform * .65);
+  glow(c, 960, 500, 320 + tform * 680, coreCol, .16 + tform * .22);
+  for (let i = 0; i < 6; i++) {
+    const r = 110 + i * 74;
+    c.strokeStyle = rgba(coreCol, (.12 + .24 * tform) * (1 - i * .12)); c.lineWidth = i === 0 ? 2 : 1;
+    c.beginPath(); c.arc(960, 500, r, lt * (.15 + i * .04) * (i % 2 ? -1 : 1), lt * (.15 + i * .04) * (i % 2 ? -1 : 1) + 4.8); c.stroke();
+  }
+  // Vertical conduit beam
+  c.fillStyle = rgba(coreCol, .25 + .45 * tform); c.fillRect(958, 0, 4, H);
+  // Larry standing perfectly still at the center, slowly elongating/morphing from HUMAN to ARCH without resistance
+  const p = morph(FIG.HUMAN, FIG.ARCH, tform * .85);
+  figure(c, 960, 875, 2.35, p, { back: true, color: '#020304' });
+  glow(c, 960, 875 - p.legLen * 2.35 - p.torsoLen * 2.35 * .55, 65, coreCol, .4 * (.7 + .3 * Math.sin(lt * 2)));
+  c.restore();
+  snow(c, lt, { n: 90, seed: 101, speed: -16, wind: 0, size: 2, alpha: .25, color: coreCol });
+};
+
+DRAW.ch10_architects = (c, lt, d) => {
+  fill(c, '#030507');
+  drawStars(c, .45, lt);
+  c.save(); cam(c, 1 + lt * .0025, 0, 0, 960, 540);
+  // Vast observation aperture looking down at the curved frozen Earth below
+  const earthCy = 1520, earthR = 1120;
+  glow(c, 960, earthCy - earthR, 880, PAL.frost, .18);
+  const eg = c.createRadialGradient(960, earthCy - 200, earthR * .4, 960, earthCy, earthR);
+  eg.addColorStop(0, '#5a6872'); eg.addColorStop(.75, '#2b363e'); eg.addColorStop(1, '#0e1419');
+  c.fillStyle = eg; c.beginPath(); c.arc(960, earthCy, earthR, Math.PI, TAU); c.fill();
+  c.strokeStyle = rgba(PAL.bone, .35); c.lineWidth = 2; c.beginPath(); c.arc(960, earthCy, earthR, Math.PI, TAU); c.stroke();
+  // Subtle amber thermal stabilization grid clipped cleanly inside the frozen globe
+  c.save();
+  c.beginPath(); c.arc(960, earthCy, earthR, Math.PI, TAU); c.clip();
+  c.strokeStyle = rgba(PAL.amber, .26); c.lineWidth = 1;
+  for (let i = -5; i <= 5; i++) {
+    c.beginPath(); c.arc(960 + i * 180, earthCy + 40, earthR - 60, Math.PI * 1.25, Math.PI * 1.75); c.stroke();
+  }
+  c.restore();
+  // Row of tall motionless Architects silhouetted against the frozen world — Larry stands among them
+  const xs = [260, 490, 720, 960, 1200, 1430, 1660];
+  xs.forEach((x, idx) => {
+    const isLarry = idx === 3;
+    const p = isLarry ? morph(FIG.HUMAN, FIG.ARCH, .88) : FIG.ARCH;
+    figure(c, x, 995, 2.35, p, { back: true, color: '#020304' });
+    if (isLarry) { glow(c, x, 995 - p.legLen * 2.35 - p.torsoLen * 2.35 * .55, 26, PAL.amber, .35); }
+  });
+  c.fillStyle = '#020304'; c.fillRect(0, 990, W, 120);
+  c.restore();
+  // System declaration
+  const ma = win(lt, 2.5, 11.5, 1.2, 1.4);
+  if (ma > 0) {
+    dtypeC(c, 'Mission: Earth stabilization… ongoing.', lt, 2.8, 15, 960, 195, { size: 30, alpha: .92 * ma, glow: .2, glowR: 12 });
+  }
+};
+
+DRAW.ch10_monologue = (c, lt, d) => {
+  fill(c, '#030406');
+  drawStars(c, .35, lt);
+  // Slow pull-back from Larry looking down at the frozen Earth; quiet memory echo of the father
+  const pull = ease(inv(0, d, lt));
+  c.save(); cam(c, lerp(1.06, .98, pull), 0, lerp(0, 26, pull), 960, 540);
+  // Curved frozen horizon far below
+  const ey = 1660, er = 1140;
+  glow(c, 960, ey - er, 680, PAL.frost, .12);
+  c.fillStyle = '#182026'; c.beginPath(); c.arc(960, ey, er, Math.PI, TAU); c.fill();
+  c.strokeStyle = rgba(PAL.ash, .25); c.lineWidth = 1.5; c.beginPath(); c.arc(960, ey, er, Math.PI, TAU); c.stroke();
+  // Faint memory ghost of the father's silhouette on the frozen surface (lt 1..8)
+  const memA = win(lt, 1.0, 9.5, 1.8, 2.2) * .18;
+  if (memA > 0) {
+    c.globalAlpha = memA;
+    profile(c, 1340, 740, 1.05, { flip: true, color: '#090d10', rim: .55, rimCol: PAL.amber, hollow: .4 });
+    c.globalAlpha = 1;
+  }
+  // Solitary silhouette of Larry at left-center overlooking the world
+  figure(c, 640, 955, 2.25, morph(FIG.HUMAN, FIG.ARCH, .9), { back: true, color: '#020304' });
+  c.fillStyle = '#020304'; c.fillRect(0, 950, W, 160);
+  c.restore();
+  snow(c, lt, { n: 55, seed: 102, speed: 12, wind: 4, size: 1.8, alpha: .2 });
+};
+
+DRAW.ch10_finale = (c, lt, d) => {
+  fill(c, '#000');
+  // Quiet piano + distorted heartbeat pulse; snow slowly thinning to nothing; refrain & final realization; pure black hold
+  const snowA = 1 - ss(18, 25, lt);
+  if (snowA > 0) snow(c, lt, { n: 48, seed: 103, speed: 10, wind: 3, size: 1.8, alpha: .22 * snowA });
+  // Subtle distorted heartbeat line across center-bottom fading with the song
+  const hbA = win(lt, .5, 24.5, 1.5, 5.5);
+  if (hbA > 0) {
+    const period = lerp(1.55, 2.35, ss(4, 24, lt));
+    c.strokeStyle = rgba(PAL.ash, .18 * hbA); c.lineWidth = 1.2; c.beginPath();
+    for (let x = 360; x <= 1560; x += 4) {
+      const u = (x - 360) / 1200;
+      const ph = mod(u * 2.2 - lt / period, 1);
+      let y = 780;
+      if (ph < .06) y -= Math.sin(ph / .06 * Math.PI) * 34;
+      else if (ph > .09 && ph < .14) y -= Math.sin((ph - .09) / .05 * Math.PI) * 18;
+      y += (noise1(x * .08 + lt * 4) - .5) * 3.5;
+      x === 360 ? c.moveTo(x, y) : c.lineTo(x, y);
+    }
+    c.stroke();
+  }
+  // Ending refrain (echoed softly twice like a quiet song)
+  const r1 = win(lt, 1.2, 8.8, 1.8, 1.8);
+  if (r1 > 0) dtext(c, '“If you still feel it… don’t lose it…”', 960, 470, { size: 32, fam: F.disp, weight: 200, track: 4, alpha: .85 * r1 });
+  const r2 = win(lt, 9.8, 16.5, 1.8, 1.8);
+  if (r2 > 0) dtext(c, '“If you still feel it… don’t lose it…”', 960, 470, { size: 28, fam: F.disp, weight: 200, track: 6, color: PAL.ash, alpha: .6 * r2 });
+  // Final realization — no answer, only awareness
+  const fin = win(lt, 17.5, 26.8, 2.0, 2.5);
+  if (fin > 0) {
+    dtext(c, 'Does survival remain life…', 960, 488, { size: 34, fam: F.disp, weight: 200, track: 3, alpha: .92 * fin });
+    dtext(c, 'if its price is losing the ability to feel that you are alive?', 960, 540, { size: 34, fam: F.disp, weight: 200, track: 2, color: PAL.ash, alpha: .88 * fin });
+  }
+  // End mark before pure black hold (27..31s = silence & black)
+  const endA = win(lt, 27.2, 29.8, .9, 1.0);
+  if (endA > 0) dtext(c, 'FROZEN LEGACY', 960, 540, { size: 20, fam: F.mono, weight: 400, track: 14, color: PAL.frost, alpha: .45 * endA });
+};
+
+/* ---------------------------------------------------------------------
+   §5  TIMELINE, CHAPTERS & BILINGUAL SUBTITLES
+   --------------------------------------------------------------------- */
+const SCENES_RAW = [
+  // Chapter 0 — The Collapse (pace scales visual + cue timing cleanly without desyncing)
+  { id:'ch0_normal',  ch:0,  d:16.5, pace:1.38, fi:1.0, fo:.3,  vig:.62, grain:.05,  scan:0   },
+  { id:'ch0_stare',   ch:0,  d:8.5,  pace:1.38, fi:.2,  fo:.2,  vig:.65, grain:.055, scan:0   },
+  { id:'ch0_sun',     ch:0,  d:16.0, pace:1.32, fi:.2,  fo:0,   vig:.55, grain:.05,  scan:0   },
+  { id:'ch0_flash',   ch:0,  d:6.0,  pace:1.35, fi:0,   fo:0,   vig:0,   grain:.02,  scan:0   },
+  { id:'ch0_message', ch:0,  d:10.5, pace:1.25, fi:.3,  fo:.6,  vig:.7,  grain:.04,  scan:.08 },
+  { id:'title',       ch:0,  d:9.5,  pace:1.45, fi:.5,  fo:.8,  vig:.7,  grain:.05,  scan:0   },
+
+  // Chapter 1 — The Broadcast
+  { id:'ch1_shelter', ch:1,  d:11.0, pace:1.32, fi:.8,  fo:.3,  vig:.78, grain:.065, scan:0   },
+  { id:'ch1_anchor',  ch:1,  d:13.0, pace:1.22, fi:.2,  fo:0,   vig:.75, grain:.06,  scan:.06 },
+  { id:'ch1_static',  ch:1,  d:6.5,  pace:1.30, fi:0,   fo:0,   vig:.7,  grain:.06,  scan:.08 },
+
+  // Chapter 2 — Larry's Family
+  { id:'ch2_room',    ch:2,  d:13.0, pace:1.28, fi:.9,  fo:.5,  vig:.82, grain:.065, scan:0   },
+  { id:'ch2_father',  ch:2,  d:13.0, pace:1.32, fi:.5,  fo:.5,  vig:.84, grain:.065, scan:0   },
+  { id:'ch2_supplies',ch:2,  d:13.0, pace:1.35, fi:.5,  fo:.8,  vig:.85, grain:.065, scan:0   },
+
+  // Chapter 3 — The Signal
+  { id:'ch3_radio',   ch:3,  d:13.0, pace:1.32, fi:.8,  fo:.3,  vig:.8,  grain:.06,  scan:.04 },
+  { id:'ch3_pattern', ch:3,  d:18.5, pace:1.26, fi:.3,  fo:.8,  vig:.78, grain:.055, scan:.07 },
+
+  // Chapter 4 — The Surface
+  { id:'ch4_hatch',   ch:4,  d:9.5,  pace:1.36, fi:.6,  fo:.3,  vig:.75, grain:.06,  scan:0   },
+  { id:'ch4_world',   ch:4,  d:26.0, pace:1.35, fi:.5,  fo:.8,  vig:.65, grain:.055, scan:0   },
+
+  // Chapter 5 — The Creatures
+  { id:'ch5_g1',      ch:5,  d:14.5, pace:1.32, fi:.6,  fo:.4,  vig:.76, grain:.065, scan:0   },
+  { id:'ch5_g2',      ch:5,  d:22.0, pace:1.34, fi:.5,  fo:.8,  vig:.72, grain:.055, scan:0   },
+
+  // Thermal Core System
+  { id:'core_schematic', ch:6, d:24.5, pace:1.26, fi:.7, fo:.8, vig:.68, grain:.045, scan:.05 },
+
+  // Chapter 6 — The Father (keep emotional gravity slightly slower than action beats)
+  { id:'ch6_cornered',ch:7,  d:11.0, pace:1.28, fi:.7,  fo:.3,  vig:.78, grain:.065, scan:0   },
+  { id:'ch6_exchange',ch:7,  d:24.0, pace:1.14, fi:.3,  fo:0,   vig:.82, grain:.06,  scan:0   },
+  { id:'ch6_shot',    ch:7,  d:14.5, pace:1.25, fi:0,   fo:.8,  vig:.8,  grain:.06,  scan:0   },
+
+  // Chapter 7 — The Change
+  { id:'ch7_numbing', ch:8,  d:20.0, pace:1.30, fi:.9,  fo:.9,  vig:.82, grain:.055, scan:.04 },
+
+  // Chapter 8 — The Architects
+  { id:'ch8_architects',ch:9, d:23.0, pace:1.26, fi:.9, fo:.9,  vig:.75, grain:.055, scan:0   },
+
+  // Chapter 9 — The Long Descent & Revelation
+  { id:'ch9_descent',   ch:10, d:24.0, pace:1.24, fi:.7, fo:.6, vig:.82, grain:.07,  scan:.05 },
+  { id:'ch9_chamber',   ch:10, d:12.5, pace:1.26, fi:.8, fo:.4, vig:.75, grain:.05,  scan:0   },
+  { id:'ch9_revelation',ch:10, d:27.0, pace:1.28, fi:.4, fo:.5, vig:.68, grain:.045, scan:.04 },
+  { id:'ch9_history',   ch:10, d:22.0, pace:1.22, fi:.5, fo:.6, vig:.72, grain:.05,  scan:.04 },
+  { id:'ch9_observer',  ch:10, d:16.5, pace:1.28, fi:.6, fo:.2, vig:.82, grain:.05,  scan:.03 },
+  { id:'ch9_breach',    ch:10, d:15.0, pace:1.28, fi:0,  fo:.8, vig:.76, grain:.065, scan:.08 },
+
+  // Chapter 10 — The Ending
+  { id:'ch10_activation',ch:11, d:15.0, pace:1.26, fi:.9, fo:.6, vig:.78, grain:.05,  scan:0  },
+  { id:'ch10_architects',ch:11, d:14.0, pace:1.22, fi:.6, fo:.6, vig:.72, grain:.045, scan:0  },
+  { id:'ch10_monologue', ch:11, d:24.0, pace:1.15, fi:.6, fo:1.0, vig:.78, grain:.05,  scan:0  },
+  { id:'ch10_finale',    ch:11, d:31.5, pace:1.24, fi:.8, fo:0,   vig:.7,  grain:.04,  scan:0  }
+];
+
+const CHAPTER_META = [
+  { num:'00', en:'THE COLLAPSE',             ar:'الفصل 0 – الانهيار',          minor:false },
+  { num:'01', en:'THE BROADCAST',            ar:'الفصل 1 – البث',              minor:false },
+  { num:'02', en:'LARRY’S FAMILY',           ar:'الفصل 2 – عائلة لاري',        minor:false },
+  { num:'03', en:'THE SIGNAL',               ar:'الفصل 3 – الإشارة',           minor:false },
+  { num:'04', en:'THE SURFACE',              ar:'الفصل 4 – السطح',             minor:false },
+  { num:'05', en:'THE CREATURES',            ar:'الفصل 5 – المخلوقات',         minor:false },
+  { num:'TC', en:'THERMAL CORE SYSTEM',      ar:'نظام النواة الحرارية',         minor:true  },
+  { num:'06', en:'THE FATHER',               ar:'الفصل 6 – الأب',              minor:false },
+  { num:'07', en:'THE CHANGE',               ar:'الفصل 7 – التغيير',           minor:false },
+  { num:'08', en:'THE ARCHITECTS',           ar:'الفصل 8 – الحضارة المجهولة',   minor:false },
+  { num:'09', en:'THE LONG DESCENT',         ar:'الفصل 9 – النزول الطويل',      minor:false },
+  { num:'10', en:'THE ENDING',               ar:'الفصل 10 – النهاية',          minor:false }
+];
+
+const SCENES = [];
+const SCENE_BY_ID = {};
+const CHAPTERS = [];
+let TOTAL_DUR = 0;
+{
+  let acc = 0;
+  for (const s of SCENES_RAW) {
+    const pace = s.pace || 1;
+    const realD = s.d / pace;
+    const sc = Object.assign({}, s, { pace, realD, t0: acc, t1: acc + realD });
+    SCENES.push(sc);
+    SCENE_BY_ID[sc.id] = sc;
+    if (!CHAPTERS[sc.ch]) {
+      CHAPTERS[sc.ch] = Object.assign({ index: sc.ch, t0: acc }, CHAPTER_META[sc.ch]);
+    }
+    acc += realD;
+  }
+  TOTAL_DUR = acc;
+}
+
+/** Map scene-local timestamp (in unpaced design seconds) to exact timeline seconds */
+function atScene(sceneId, localSec) {
+  const sc = SCENE_BY_ID[sceneId];
+  return sc.t0 + localSec / sc.pace;
+}
+
+/** Subtitle helper: anchor cues relative to scene id so timing stays locked to paced visuals */
+const SUBS = [];
+function cue(sceneId, a, b, en, ar, style = 'nar') {
+  const sc = SCENE_BY_ID[sceneId];
+  SUBS.push({ t0: sc.t0 + a / sc.pace, t1: sc.t0 + b / sc.pace, en, ar, style, scene: sceneId });
+}
+
+// Chapter 0
+cue('ch0_normal', 1.6, 6.2,   'The world was ordinary.', 'كان العالم طبيعيًا.');
+cue('ch0_normal', 9.2, 15.2,  'Then, without warning, people stop.', 'يتوقف الناس فجأة.');
+cue('ch0_stare',  1.2, 7.6,   'Everyone stares into the sky.', 'الجميع يحدق في السماء.');
+cue('ch0_sun',    1.4, 7.2,   'The sun begins to expand unnaturally…', 'تبدأ الشمس بالتمدد بشكل غير طبيعي…');
+cue('ch0_sun',    7.6, 12.6,  'then contracts… and collapses inward upon itself.', 'ثم تنكمش… وتنهار على نفسها.');
+cue('ch0_flash',  .2,  3.3,   'A flash of impossible light swallows everything.', 'وميض من الضوء المستحيل يبتلع كل شيء.');
+cue('ch0_message',3.2, 9.6,   '“Over 80% of humanity has perished.”', '«أكثر من 80% من البشرية قد هلكت.»', 'sys');
+
+// Chapter 1
+cue('ch1_shelter',1.6, 8.8,   'Beneath the earth, emergency screens ignite inside the shelters.', 'داخل الملاجئ تحت الأرض، تُفعَّل شاشات الطوارئ.');
+cue('ch1_anchor', 1.4, 4.8,   'An anchor appears—shaken, barely holding his voice.', 'يظهر مذيع مرتبك ومهتز.');
+cue('ch1_anchor', 5.2, 11.9,  '“This is not a solar event… something is interfering with the sun’s struc—”', '«هذا ليس حدثًا شمسيًا… هناك شيء يتدخل في بنية الشـ—»', 'dlg');
+cue('ch1_static', .4,  3.2,   'The broadcast fractures into static.', 'يتشوه البث. تتحول الشاشة إلى تشويش.');
+cue('ch1_static', 3.9, 6.1,   'Silence.', 'صمت.');
+
+// Chapter 2
+cue('ch2_room',   1.4, 6.6,   'Larry survives underground with his mother and two younger sisters.', 'ينجو لاري تحت الأرض مع والدته وشقيقتيه الصغيرتين.');
+cue('ch2_room',   7.2, 12.2,  'They wait beneath a single dying bulb.', 'ينتظرون تحت ضوء خافت واحد.');
+cue('ch2_father', 1.5, 6.8,   'His father was on the surface during the event.', 'كان والده على السطح أثناء الحدث.');
+cue('ch2_father', 7.4, 12.0,  'He never returned.', 'ولم يعد أبدًا.');
+cue('ch2_supplies',1.4, 6.4,  'Resources are running out.', 'الموارد تنفد.');
+cue('ch2_supplies',7.2, 12.0, 'And hope is fading.', 'والأمل يتلاشى.');
+
+// Chapter 3
+cue('ch3_radio',  1.4, 6.4,   'Larry uncovers an old long-range radio system.', 'يكتشف لاري نظام راديو قديمًا.');
+cue('ch3_radio',  7.2, 12.4,  'Broken signals begin arriving from other underground survivors.', 'يبدأ في استقبال إشارات متقطعة من ناجين آخرين تحت الأرض.');
+cue('ch3_pattern',.8,  5.2,   'Something interferes with every transmission.', 'لكن هناك شيء يتسبب في التشويش.');
+cue('ch3_pattern',5.8, 11.4,  'A repeating pattern surfaces: coordinates, warnings, and one message.', 'يظهر نمط متكرر: إحداثيات، تحذيرات، ورسالة واحدة.');
+cue('ch3_pattern',12.5,17.8,  '“The surface is not empty.”', '«السطح ليس فارغًا.»', 'sys');
+
+// Chapter 4
+cue('ch4_hatch',  1.8, 8.2,   'Larry reaches the surface for the first time.', 'يصل لاري إلى السطح لأول مرة.');
+cue('ch4_world',  1.4, 6.6,   'The world is frozen. The cities are dead.', 'العالم متجمد. المدن ميتة.');
+cue('ch4_world',  9.4, 14.4,  'The sky is broken.', 'السماء محطمة.');
+cue('ch4_world',  14.8,19.4,  'And the sun looks… unnatural.', 'والشمس تبدو… غير طبيعية.');
+cue('ch4_world',  20.6,25.2,  'Something is watching.', 'هناك شيء يراقب.');
+
+// Chapter 5
+cue('ch5_g1',     1.2, 6.8,   'Two kinds of entities walk the surface: mutated humans—G1…', 'يوجد نوعان من الكيانات: بشر متحولون (G1)…');
+cue('ch5_g1',     7.4, 13.6,  'and unknown, organized entities—G2.', 'وكائنات مجهولة ومنظمة (G2).');
+cue('ch5_g2',     1.6, 6.4,   'G2 entities are not animals.', 'كيانات G2 ليست حيوانات.');
+cue('ch5_g2',     7.0, 12.6,  'They are intelligent. Silent. Organized.', 'إنها ذكية. صامتة. منظمة.');
+cue('ch5_g2',     13.4,20.8,  'They act like a system executing a single deliberate purpose.', 'تتصرف كأنها نظام ينفذ غاية محددة.');
+
+// Thermal Core
+cue('core_schematic',1.6, 6.8, 'Larry learns of a device carried by surface entities: the Thermal Core.', 'يتعلم لاري عن جهاز تستخدمه كيانات السطح: النواة الحرارية.');
+cue('core_schematic',7.4, 14.0,'It generates a personal thermal field—biologically incompatible with normal humans.', 'تنشئ مجالًا حراريًا شخصيًا، لكنها غير متوافقة بيولوجيًا مع البشر الطبيعيين.');
+cue('core_schematic',15.2,23.5,'Stolen, it grants survival—while slowly altering the mind and body of its host.', 'إذا سُرقت، تمنح القدرة على البقاء… لكنها تغيّر عقل وجسد المستخدم ببطء.');
+
+// Chapter 6 — The Father
+cue('ch6_cornered',1.2, 5.2,  'Cornered on the surface, Larry braces his weapon.', 'أثناء مواجهة على السطح، يُحاصر لاري.');
+cue('ch6_cornered',5.6, 10.4, 'One of the creatures stops. It does not attack. It hesitates.', 'يتوقف أحد المخلوقات. لا يهاجم. يتردد.');
+cue('ch6_exchange',.8,  4.4,  '“L… Larry…”', '«لـ… لاري…»', 'dlg');
+cue('ch6_exchange',4.8, 9.2,  'His father. Still alive. Still aware—yet hollow inside. Only scattered remnants.', 'إنه والده. ما زال حيًا وواعيًا، لكن فارغ من الداخل… فقط بقايا متناثرة.');
+cue('ch6_exchange',9.8, 14.6, '“You’re still here… but you’re not you anymore.”', '«ما زلت هنا… لكنك لم تعد أنت.»', 'dlg');
+cue('ch6_exchange',15.4,21.4, '“If you can still feel this… then don’t lose it for survival.”', '«إن كنت ما زلت تشعر بهذا… فلا تفقده من أجل البقاء.»', 'dlg');
+cue('ch6_shot',    .5,  3.2,  'Silence.', 'صمت.');
+cue('ch6_shot',    7.0, 13.4, 'Larry pulls the trigger—and takes the Thermal Core.', 'يضغط لاري الزناد… ويأخذ النواة الحرارية.');
+
+// Chapter 7 — The Change
+cue('ch7_numbing', 1.4, 6.6,  'Larry begins to change—not physically at first, but emotionally.', 'يبدأ لاري بالتغير… ليس جسديًا أولًا، بل عاطفيًا.');
+cue('ch7_numbing', 7.2, 13.0, 'Fear fades. Pain fades. Attachment fades.', 'الخوف يتلاشى. الألم يتلاشى. التعلق يتلاشى.');
+cue('ch7_numbing', 13.6,19.2, 'Something inside him becomes quieter. More distant.', 'شيء ما بداخله يصبح أكثر هدوءًا… أكثر بعدًا.');
+
+// Chapter 8 — The Architects
+cue('ch8_architects',1.4, 8.6,'Beneath the frozen crust, Larry discovers colossal buried installations—thermal grids, controlled zones, planetary engineering.', 'يكتشف لاري منشآت عملاقة مدفونة تحت العالم المتجمد: شبكات حرارة وهياكل هندسية كوكبية.');
+cue('ch8_architects',9.8, 15.8,'The survivors call them “The Architects.” Still active. Still reshaping the world.', 'يطلق الناجون عليها اسم «المهندسين». ما زالوا نشطين ويعيدون تشكيل العالم.');
+cue('ch8_architects',16.4,22.2,'Larry’s purpose becomes clear: reach the Central Architect Facility.', 'يصبح هدف لاري واضحًا: الوصول إلى المنشأة المركزية للمهندسين.');
+
+// Chapter 9 — The Long Descent & Revelation
+cue('ch9_descent', 1.2, 7.6,  'Every step deeper exacts a toll: dwindling oxygen, rising core instability, hallucinations blurring what is real.', 'كل خطوة لها ثمن: أكسجين محدود، عدم استقرار النواة، وهلوسات تطمس حدود الواقع.');
+cue('ch9_descent', 8.2, 14.8, 'Corridors collapse behind him. G2 units grow numerous and hostile. Survivors left beyond saving.', 'الممرات تنهار خلفه، كيانات G2 تزداد عدوانية، وناجون أصبحوا أبعد من إمكانية إنقاذهم.');
+cue('ch9_descent', 15.6,23.2, 'Restarting dead power lines, surviving containment, forcing energy gates—each layer gives way.', 'إعادة تشغيل مسارات الطاقة، النجاة من الاحتواء، وتفعيل البوابات المغلقة… طبقة تلو الأخرى.');
+cue('ch9_chamber', 1.2, 6.8,  'Deep inside the central heart, a sealed chamber waits in silence. No enemies—only a suspended planetary interface.', 'في أعماق القلب المركزي، غرفة صامتة بلا أعداء… فقط واجهة كوكبية معلقة.');
+cue('ch9_chamber', 7.4, 12.0, 'When Larry activates it, reality itself unfolds.', 'عندما يفعلها لاري، ينكشف الواقع نفسه.');
+cue('ch9_revelation',1.6, 8.2,'Earth appears not as a planet, but as a managed structure—sub-continental thermal networks.', 'يعرض النظام الأرض لا ككوكب… بل كبنية هندسية مُدارة: شبكات حرارية تحت القارات.');
+cue('ch9_revelation',8.8, 15.2,'Energy systems feeding the surface. Orbital control installations.', 'أنظمة طاقة تغذي السطح، ومنشآت للتحكم المداري.');
+cue('ch9_revelation',16.2,25.5,'And a stellar-scale model controlling the sun itself. Larry does not speak. He only stares.', 'ونموذج للتحكم بالشمس على مستوى نجمي. لا يتكلم لاري… يحدق فقط.');
+cue('ch9_history', 1.2, 8.2,  'The display shifts from data into history: a civilization that was once human.', 'يتحول العرض من معلومات إلى تاريخ: حضارة كانت بشرية يومًا ما.');
+cue('ch9_history', 8.8, 15.6, 'They rewrote their own biology—trading emotion and identity to survive dying worlds and command stars.', 'عدّلوا أنفسهم بيولوجيًا واستبدلوا المشاعر والهوية بالقدرة على النجاة من النجوم والتحكم بها.');
+cue('ch9_history', 16.2,21.4, 'The cost was irreversible. They could no longer live as humans—not even near a natural star.', 'كان الثمن لا رجعة فيه. لم يعودوا قادرين على العيش كبشر… حتى بالقرب من نجم طبيعي.');
+cue('ch9_observer',1.0, 5.8,  '“Observer access granted.”', '«تم منح صلاحية المراقب.»', 'sys');
+cue('ch9_observer',6.8, 11.4, 'A long silence follows. Larry does not move.', 'يتبع ذلك صمت طويل. لا يتحرك لاري.');
+cue('ch9_observer',11.8,16.0, 'Shock dissolves into understanding—and then something worse: acceptance.', 'تختفي الصدمة ويحل محلها الفهم… ثم شيء أسوأ: التقبل.');
+cue('ch9_breach',  .5,  6.2,  'ALERT: CORE SECURITY BREACH DETECTED — G2 UNITS AWAKENING.', 'تنبيه: تم رصد اختراق أمني للنواة — وحدات G2 تستيقظ.', 'sys');
+cue('ch9_breach',  6.8, 14.2, 'The chamber seals. The facility turns hostile—and at last, the path opens to the Central Architect Core.', 'تغلق الغرفة وتصبح المنشأة معادية… وحينها فقط ينفتح الطريق إلى نواة المهندسين المركزية.');
+
+// Chapter 10 — The Ending
+cue('ch10_activation',1.4, 7.6,'Larry activates the Thermal Core network. The transformation begins.', 'يفعّل لاري شبكة النواة الحرارية، ويبدأ التحول.');
+cue('ch10_activation',8.2, 14.2,'He does not resist—not from strength, but because he no longer feels the need to resist.', 'لا يقاوم… ليس لأنه قوي، بل لأنه لم يعد يشعر بالحاجة إلى المقاومة.');
+cue('ch10_architects',2.8, 11.2,'He stands among the Architects. “Mission: Earth stabilization… ongoing.”', 'يقف بين المهندسين: «المهمة: تثبيت استقرار الأرض… قيد التنفيذ.»', 'sys');
+cue('ch10_monologue', 1.2, 7.8,'Looking down at the frozen world, his father’s last words echo back: “If you can still feel this… then don’t lose it for survival.”', 'ينظر إلى العالم المتجمد وتتردد كلمات والده: «إن كنت ما زلت تشعر بهذا… فلا تفقده من أجل البقاء.»', 'dlg');
+cue('ch10_monologue', 8.8, 15.6,'“So this is what we become… when survival matters more than being human.”', '«إذًا هذا ما نصبح عليه… عندما يصبح البقاء أهم من أن نكون بشرًا.»', 'dlg');
+cue('ch10_monologue', 16.6,23.2,'“Was it worth staying alive… if it meant becoming something that no longer knows it is alive?”', '«هل استحق البقاء حيًا… أن نصبح شيئًا لم يعد يدرك أنه حي؟»', 'dlg');
+cue('ch10_finale',    1.4, 15.5,'“If you still feel it… don’t lose it…”', '«إن كنت ما زلت تشعر به… لا تفقده…»', 'dlg');
+cue('ch10_finale',    17.5,26.8,'Does survival remain life… if its price is losing the ability to feel that you are alive?', 'هل يظل البقاء حياة… إذا كان ثمنه فقدان القدرة على الشعور بأنك حي؟', 'nar');
+
+function getSceneAt(t) {
+  const ct = clamp(t, 0, TOTAL_DUR - 1e-4);
+  for (let i = 0; i < SCENES.length; i++) if (ct >= SCENES[i].t0 && ct < SCENES[i].t1) return SCENES[i];
+  return SCENES[SCENES.length - 1];
+}
+function getChapterAt(t) {
+  return CHAPTERS[getSceneAt(t).ch];
+}
+
+/* ---------------------------------------------------------------------
+   §6  PROCEDURAL WEB AUDIO ENGINE (LIVE + OFFLINE .WAV RENDER)
+   --------------------------------------------------------------------- */
+const _bufCache = new WeakMap();
+function getCachedBuffers(ctx) {
+  let entry = _bufCache.get(ctx);
+  if (entry) return entry;
+  const sr = ctx.sampleRate;
+  // 1. Dark hall stereo reverb impulse (3.2s)
+  const impLen = Math.floor(sr * 3.2);
+  const imp = ctx.createBuffer(2, impLen, sr);
+  const r1 = rng(1337);
+  for (let ch = 0; ch < 2; ch++) {
+    const d = imp.getChannelData(ch);
+    for (let i = 0; i < impLen; i++) d[i] = (r1() * 2 - 1) * Math.pow(1 - i / impLen, 2.5) * .65;
+  }
+  // 2. Pink/brown wind & static noise buffer (4.0s)
+  const nLen = Math.floor(sr * 4.0);
+  const noise = ctx.createBuffer(1, nLen, sr), nd = noise.getChannelData(0), r2 = rng(4242);
+  let b0 = 0, b1 = 0, b2 = 0;
+  for (let i = 0; i < nLen; i++) {
+    const w = r2() * 2 - 1;
+    b0 = .997 * b0 + w * .029; b1 = .985 * b1 + w * .032; b2 = .950 * b2 + w * .048;
+    nd[i] = clamp((b0 + b1 + b2 + w * .18) * .85, -1, 1);
+  }
+  // 3. Soft saturation curve for distorted heartbeat
+  const curve = new Float32Array(512);
+  for (let i = 0; i < 512; i++) { const x = i * 2 / 512 - 1; curve[i] = Math.tanh(x * 3.4); }
+  entry = { imp, noise, curve };
+  _bufCache.set(ctx, entry);
+  return entry;
+}
+
+/** Schedules the entire procedural score onto any BaseAudioContext (live or offline) */
+function scheduleScore(ctx, outNode, baseCtxTime, offsetSec = 0) {
+  const nodes = [];
+  const at = t => baseCtxTime + (t - offsetSec);
+  const inRange = (t0, t1) => t1 > offsetSec;
+  const { imp, noise: noiseBuf, curve: distCurve } = getCachedBuffers(ctx);
+
+  // Master gentle limiter/compressor so score is rich & audible on laptop speakers without clipping
+  const comp = ctx.createDynamicsCompressor();
+  comp.threshold.value = -14; comp.knee.value = 18; comp.ratio.value = 4; comp.attack.value = .01; comp.release.value = .25;
+  comp.connect(outNode);
+  nodes.push(comp);
+
+  // Shared dark hall reverb bus
+  const rev = ctx.createConvolver(); rev.buffer = imp;
+  const revGain = ctx.createGain(); revGain.gain.value = .52;
+  rev.connect(revGain); revGain.connect(comp);
+  nodes.push(rev, revGain);
+
+  // 1. Continuous atmospheric drone (sub + warm dark fifth + hollow octave so it's audible on ALL speakers)
+  const drGain = ctx.createGain();
+  const drFilt = ctx.createBiquadFilter(); drFilt.type = 'lowpass'; drFilt.frequency.value = 340;
+  const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), o3 = ctx.createOscillator();
+  o1.type = 'sawtooth'; o2.type = 'triangle'; o3.type = 'sine';
+  const o1g = ctx.createGain(); o1g.gain.value = .32;
+  const o2g = ctx.createGain(); o2g.gain.value = .36;
+  const o3g = ctx.createGain(); o3g.gain.value = .24;
+  o1.connect(o1g); o1g.connect(drFilt);
+  o2.connect(o2g); o2g.connect(drFilt);
+  o3.connect(o3g); o3g.connect(drFilt);
+  drFilt.connect(drGain); drGain.connect(comp);
+  const drRev = ctx.createGain(); drRev.gain.value = .4; drGain.connect(drRev); drRev.connect(rev);
+  const endT = Math.max(baseCtxTime + .2, at(TOTAL_DUR));
+  o1.start(baseCtxTime); o2.start(baseCtxTime); o3.start(baseCtxTime);
+  o1.stop(endT + .2); o2.stop(endT + .2); o3.stop(endT + .2);
+  nodes.push(o1, o2, o3, o1g, o2g, o3g, drFilt, drGain, drRev);
+
+  // Automate drone pitch & level per scene (with deliberate silences!)
+  const droneProfile = {
+    ch0_normal:[73.42,.26,340], ch0_stare:[73.42,.34,440], ch0_sun:[65.41,.48,620], ch0_flash:[55,.12,240], ch0_message:[58.27,.28,320], title:[58.27,.24,300],
+    ch1_shelter:[69.3,.26,320], ch1_anchor:[69.3,.24,340], ch1_static:[58.27,.0001,180],
+    ch2_room:[58.27,.22,280], ch2_father:[55,.24,260], ch2_supplies:[51.9,.24,250],
+    ch3_radio:[58.27,.22,300], ch3_pattern:[55,.30,360],
+    ch4_hatch:[51.9,.28,340], ch4_world:[49,.34,380],
+    ch5_g1:[46.25,.34,360], ch5_g2:[49,.38,400],
+    core_schematic:[65.41,.28,420],
+    ch6_cornered:[49,.36,380], ch6_exchange:[49,.26,300], ch6_shot:[49,.0001,200],
+    ch7_numbing:[58.27,.28,310],
+    ch8_architects:[43.65,.44,440],
+    ch9_descent:[46.25,.40,460], ch9_chamber:[49,.26,340], ch9_revelation:[58.27,.36,520], ch9_history:[55,.32,420], ch9_observer:[49,.10,240], ch9_breach:[43.65,.46,580],
+    ch10_activation:[49,.38,480], ch10_architects:[58.27,.34,420], ch10_monologue:[49,.25,300], ch10_finale:[49,.12,240]
+  };
+  drGain.gain.setValueAtTime(.0001, baseCtxTime);
+  for (const sc of SCENES) {
+    if (!inRange(sc.t0, sc.t1)) continue;
+    const [hz, lv, lp] = droneProfile[sc.id] || [58.27, .24, 320];
+    const tStart = Math.max(baseCtxTime + .01, at(sc.t0));
+    o1.frequency.setTargetAtTime(hz, tStart, .3);
+    o2.frequency.setTargetAtTime(hz * 1.498, tStart, .3);
+    o3.frequency.setTargetAtTime(hz * 2.005, tStart, .3);
+    drFilt.frequency.setTargetAtTime(lp, tStart, .35);
+    drGain.gain.setTargetAtTime(lv, tStart, .3);
+  }
+  const finEnd = SCENE_BY_ID.ch10_finale.t1;
+  if (finEnd > offsetSec) drGain.gain.setTargetAtTime(.0001, Math.max(baseCtxTime + .02, at(finEnd - 8.0)), 1.5);
+
+  // 2. Continuous wind / room air noise bed
+  const nSrc = ctx.createBufferSource(); nSrc.buffer = noiseBuf; nSrc.loop = true;
+  const nFilt = ctx.createBiquadFilter(); nFilt.type = 'bandpass'; nFilt.frequency.value = 420; nFilt.Q.value = 1.2;
+  const nGain = ctx.createGain(); nGain.gain.setValueAtTime(.0001, baseCtxTime);
+  nSrc.connect(nFilt); nFilt.connect(nGain); nGain.connect(comp);
+  nSrc.start(baseCtxTime); nSrc.stop(endT + .2);
+  nodes.push(nSrc, nFilt, nGain);
+  for (const sc of SCENES) {
+    if (!inRange(sc.t0, sc.t1)) continue;
+    const tStart = Math.max(baseCtxTime + .01, at(sc.t0));
+    const isSurface = ['ch4_hatch','ch4_world','ch5_g1','ch5_g2','ch6_cornered','ch6_exchange'].includes(sc.id);
+    const isSilent  = ['ch0_flash','ch1_static','ch6_shot','ch9_observer','ch10_finale'].includes(sc.id);
+    nGain.gain.setTargetAtTime(isSilent ? .0001 : isSurface ? .32 : .11, tStart, .35);
+    nFilt.frequency.setTargetAtTime(isSurface ? 680 : 340, tStart, .45);
+  }
+
+  // Helper: schedule a clean tone / bell / ping
+  function tone(t, hz, dur, vol, type = 'sine', sendRev = .6) {
+    const st = at(t); if (st + dur < baseCtxTime) return;
+    const start = Math.max(baseCtxTime + .005, st);
+    const end = Math.max(start + .05, st + dur);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(hz, start);
+    g.gain.setValueAtTime(.0001, start);
+    g.gain.linearRampToValueAtTime(Math.max(.001, vol * 2.6), start + .025);
+    g.gain.exponentialRampToValueAtTime(.0001, end);
+    o.connect(g); g.connect(comp);
+    if (sendRev > 0) { const rg = ctx.createGain(); rg.gain.value = sendRev; g.connect(rg); rg.connect(rev); nodes.push(rg); }
+    o.start(start); o.stop(end + .05);
+    nodes.push(o, g);
+  }
+
+  // Helper: filtered noise burst (static / gunshot)
+  function noiseBurst(t, dur, vol, freq = 1400, q = .7, type = 'bandpass') {
+    const st = at(t); if (st + dur < baseCtxTime) return;
+    const start = Math.max(baseCtxTime + .005, st);
+    const end = Math.max(start + .05, st + dur);
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = type; f.frequency.setValueAtTime(freq, start); f.Q.value = q;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(Math.max(.001, vol * 2.2), start);
+    g.gain.exponentialRampToValueAtTime(.0001, end);
+    s.connect(f); f.connect(g); g.connect(comp); g.connect(rev);
+    s.start(start); s.stop(end + .05);
+    nodes.push(s, f, g);
+  }
+
+  // Helper: quiet lonely piano note (audible on laptop & headphones, warm hall reverb)
+  function piano(t, midi, dur = 4.2, vel = .12) {
+    const st = at(t); if (st + dur < baseCtxTime) return;
+    const hz = 440 * Math.pow(2, (midi - 69) / 12);
+    const start = Math.max(baseCtxTime + .005, st);
+    const end = Math.max(start + .6, st + dur);
+    const v = Math.max(.005, vel * 3.2);
+    const bus = ctx.createGain();
+    bus.gain.setValueAtTime(.0001, start);
+    bus.gain.linearRampToValueAtTime(v, start + .018);
+    bus.gain.exponentialRampToValueAtTime(Math.max(.001, v * .35), start + .45);
+    bus.gain.exponentialRampToValueAtTime(.0001, end);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(Math.min(3400, hz * 6), start);
+    lp.frequency.exponentialRampToValueAtTime(Math.max(480, hz * 1.6), start + (end - start) * .75);
+    [1, 2, 3.004].forEach((mult, idx) => {
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.type = idx === 0 ? 'triangle' : 'sine';
+      o.frequency.setValueAtTime(hz * mult, start);
+      og.gain.value = idx === 0 ? .72 : idx === 1 ? .26 : .10;
+      o.connect(og); og.connect(lp);
+      o.start(start); o.stop(end + .08);
+      nodes.push(o, og);
+    });
+    lp.connect(bus); bus.connect(comp);
+    const rg = ctx.createGain(); rg.gain.value = .9; bus.connect(rg); rg.connect(rev);
+    nodes.push(lp, bus, rg);
+  }
+
+  // Helper: distorted slow heartbeat ("lub-dub" low sine + soft saturation)
+  function heartbeat(t, vol = .22) {
+    if (vol <= .005) return;
+    const beat = (dt, hz0, hz1, v) => {
+      const st = at(t + dt); if (st + .35 < baseCtxTime) return;
+      const start = Math.max(baseCtxTime + .005, st);
+      const o = ctx.createOscillator(), sh = ctx.createWaveShaper(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(hz0, start); o.frequency.exponentialRampToValueAtTime(hz1, start + .18);
+      sh.curve = distCurve;
+      lp.type = 'lowpass'; lp.frequency.value = 260;
+      g.gain.setValueAtTime(.0001, start); g.gain.linearRampToValueAtTime(Math.max(.002, v * 2.4), start + .02); g.gain.exponentialRampToValueAtTime(.0001, start + .30);
+      o.connect(sh); sh.connect(lp); lp.connect(g); g.connect(comp); g.connect(rev);
+      o.start(start); o.stop(start + .34);
+      nodes.push(o, sh, lp, g);
+    };
+    beat(0,   92, 42, vol);
+    beat(.24, 78, 36, vol * .72);
+  }
+
+  // --- Enhanced Procedural Cinema SFX Primitives ---
+  function subImpact(t, f0 = 115, f1 = 26, dur = 1.6, vol = .36) {
+    const st = at(t); if (st + dur < baseCtxTime) return;
+    const start = Math.max(baseCtxTime + .005, st), end = Math.max(start + .1, st + dur);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(f0, start); o.frequency.exponentialRampToValueAtTime(Math.max(18, f1), start + Math.min(.45, dur * .5));
+    g.gain.setValueAtTime(.0001, start); g.gain.linearRampToValueAtTime(vol, start + .012); g.gain.exponentialRampToValueAtTime(.0001, end);
+    o.connect(g); g.connect(comp); g.connect(rev);
+    o.start(start); o.stop(end + .05);
+    nodes.push(o, g);
+  }
+  function riser(t, dur = 2.8, f0 = 120, f1 = 1600, vol = .22) {
+    const st = at(t); if (st + dur < baseCtxTime) return;
+    const start = Math.max(baseCtxTime + .005, st), end = Math.max(start + .15, st + dur);
+    const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+    const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 2.2;
+    f.frequency.setValueAtTime(f0, start); f.frequency.exponentialRampToValueAtTime(f1, end);
+    const g = ctx.createGain(); g.gain.setValueAtTime(.0001, start); g.gain.exponentialRampToValueAtTime(vol, end - .04); g.gain.linearRampToValueAtTime(.0001, end);
+    s.connect(f); f.connect(g); g.connect(comp); g.connect(rev);
+    s.start(start); s.stop(end + .05);
+    nodes.push(s, f, g);
+  }
+  function crtPowerOn(t) {
+    subImpact(t, 140, 42, .45, .24);
+    noiseBurst(t, .18, .12, 3400, 1.4);
+    tone(t + .04, 5400, .42, .012, 'sine', .1);
+  }
+  function teletypeTicks(t, count = 18, step = .075, vol = .06) {
+    for (let i = 0; i < count; i++) {
+      noiseBurst(t + i * step, .022, vol * (.7 + .3 * hash(i * 7)), 3200 + hash(i) * 1200, 3.0);
+    }
+  }
+  function radioSweep(t, dur = 3.2) {
+    const st = at(t); if (st + dur < baseCtxTime) return;
+    const start = Math.max(baseCtxTime + .005, st), end = Math.max(start + .2, st + dur);
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(640, start);
+    o.frequency.exponentialRampToValueAtTime(1920, start + dur * .35);
+    o.frequency.exponentialRampToValueAtTime(780, start + dur * .7);
+    o.frequency.exponentialRampToValueAtTime(1046, end);
+    g.gain.setValueAtTime(.0001, start); g.gain.linearRampToValueAtTime(.045, start + .15); g.gain.exponentialRampToValueAtTime(.0001, end);
+    o.connect(g); g.connect(comp);
+    o.start(start); o.stop(end + .04);
+    noiseBurst(t, dur, .09, 1650, 2.2);
+    nodes.push(o, g);
+  }
+  function gunshot(t) {
+    // 1. Sharp cold supersonic crack transient
+    noiseBurst(t, .08, .65, 2900, .6, 'highpass');
+    // 2. Mid-range rifle report
+    noiseBurst(t + .01, .42, .52, 820, .7, 'bandpass');
+    // 3. Punchy low-end chest thump
+    subImpact(t, 165, 34, .65, .52);
+    // 4. Long icy urban canyon tail
+    noiseBurst(t + .09, 1.9, .18, 460, .8, 'lowpass');
+  }
+  function footstep(t, vol = .14) {
+    subImpact(t, 90, 36, .16, vol);
+    noiseBurst(t, .09, vol * .55, 1100, 1.4, 'bandpass');
+  }
+  function monolithHorn(t, dur = 6.5, hz = 55, vol = .18) {
+    const st = at(t); if (st + dur < baseCtxTime) return;
+    const start = Math.max(baseCtxTime + .005, st), end = Math.max(start + .5, st + dur);
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    o1.type = 'sawtooth'; o2.type = 'sawtooth';
+    o1.frequency.setValueAtTime(hz, start); o2.frequency.setValueAtTime(hz * 1.007, start);
+    lp.type = 'lowpass'; lp.frequency.setValueAtTime(130, start);
+    lp.frequency.linearRampToValueAtTime(420, start + dur * .38);
+    lp.frequency.exponentialRampToValueAtTime(110, end);
+    g.gain.setValueAtTime(.0001, start); g.gain.linearRampToValueAtTime(vol, start + dur * .3); g.gain.exponentialRampToValueAtTime(.0001, end);
+    o1.connect(lp); o2.connect(lp); lp.connect(g); g.connect(comp); g.connect(rev);
+    o1.start(start); o2.start(start); o1.stop(end + .06); o2.stop(end + .06);
+    nodes.push(o1, o2, lp, g);
+  }
+  function glassChime(t, hz, dur = 4.5, vol = .075) {
+    tone(t, hz, dur, vol, 'sine', .88);
+    tone(t + .04, hz * 2.002, dur * .7, vol * .35, 'sine', .9);
+    tone(t + .09, hz * 3.005, dur * .45, vol * .14, 'triangle', .85);
+  }
+
+  // --- Scene-Specific Frame-Locked Sound Design & Musical Cues ---
+  // Chapter 0 — The Collapse
+  piano(atScene('ch0_normal', 1.4), 50, 5.0, .095);
+  piano(atScene('ch0_normal', 9.2), 57, 4.8, .085);
+  subImpact(atScene('ch0_normal', 11.0), 68, 32, 1.8, .18); // eerie dread drop as commuters freeze
+  monolithHorn(atScene('ch0_sun', 2.0), 6.5, 49, .16);      // unnatural solar expansion swell
+  riser(atScene('ch0_sun', 9.8), 2.5, 95, 1900, .28);       // light sucked inward
+  subImpact(atScene('ch0_sun', 13.0), 150, 24, 3.2, .52);   // massive implosion impact
+  noiseBurst(atScene('ch0_sun', 13.0), 2.2, .38, 420, .5, 'lowpass');
+  tone(atScene('ch0_flash', .05), 3950, 2.8, .016, 'sine', .2); // subtle tinnitus flash ring
+  teletypeTicks(atScene('ch0_message', 3.2), 26, .06, .055);
+  tone(atScene('ch0_message', 3.2), 587.3, 1.8, .065, 'sine', .7);
+  piano(atScene('title', 1.2), 62, 5.0, .11);
+  piano(atScene('title', 2.6), 69, 4.8, .09);
+
+  // Chapter 1 — The Broadcast
+  crtPowerOn(atScene('ch1_shelter', 1.5));
+  crtPowerOn(atScene('ch1_shelter', 1.95));
+  crtPowerOn(atScene('ch1_shelter', 2.45));
+  noiseBurst(atScene('ch1_anchor', 10.6), .22, .15, 2800, 1.2); // first glitch tear
+  noiseBurst(atScene('ch1_anchor', 11.4), 1.6, .24, 2400, .6);  // broadcast fractures
+  noiseBurst(atScene('ch1_static', 0.0), 2.65, .26, 2500, .45); // harsh TV snow
+  subImpact(atScene('ch1_static', 2.68), 160, 40, .14, .22);    // sharp CRT shutoff pop -> dead silence
+
+  // Chapter 2 — Larry's Family
+  piano(atScene('ch2_room', 1.6), 62, 4.5, .09);
+  piano(atScene('ch2_room', 5.2), 65, 4.5, .08);
+  piano(atScene('ch2_room', 9.0), 64, 4.6, .075);
+  subImpact(atScene('ch2_father', 1.2), 58, 28, 2.4, .14);      // hollow shaft resonance
+  piano(atScene('ch2_father', 2.0), 57, 4.8, .09);
+  piano(atScene('ch2_father', 7.0), 60, 4.6, .075);
+  noiseBurst(atScene('ch2_supplies', 10.2), .08, .07, 4200, 2.5); // dying bulb filament buzz flicker
+
+  // Chapter 3 — The Signal
+  radioSweep(atScene('ch3_radio', 1.8), 3.6);
+  [7.2, 9.2, 11.2].forEach(dt => tone(atScene('ch3_radio', dt), 1046.5, .24, .055, 'sine', .35));
+  [5.6, 6.9, 8.1, 9.2, 10.3].forEach((dt, i) => {
+    tone(atScene('ch3_pattern', dt), i % 2 ? 880 : 1174.6, .18, .05, 'sine', .35);
+    teletypeTicks(atScene('ch3_pattern', dt), 8, .045, .04);
+  });
+  subImpact(atScene('ch3_pattern', 12.4), 92, 34, 2.2, .28);
+  tone(atScene('ch3_pattern', 12.5), 440, 2.6, .07, 'sine', .75);
+
+  // Chapter 4 — The Surface
+  subImpact(atScene('ch4_hatch', 2.5), 110, 32, 1.4, .34);      // heavy steel hatch unlatch
+  noiseBurst(atScene('ch4_hatch', 2.6), 2.8, .28, 620, .8, 'bandpass'); // freezing wind gust rushing down
+  piano(atScene('ch4_world', 1.6), 50, 5.8, .10);
+  piano(atScene('ch4_world', 10.8), 57, 5.4, .085);
+  monolithHorn(atScene('ch4_world', 20.4), 4.0, 65.4, .13);     // eerie sting as rooftop G2 watcher appears
+
+  // Chapter 5 — The Creatures
+  for (let i = 0; i < 6; i++) footstep(atScene('ch5_g1', 1.5 + i * 2.0), .12);
+  // Synchronized G2 lockstep march -> freezes dead silent at 16.5s when all heads turn in unison!
+  for (let i = 0; i < 10; i++) footstep(atScene('ch5_g2', 1.0 + i * 1.2), .18);
+  glassChime(atScene('ch5_g2', 16.5), 220, 3.8, .07);           // chilling stillness cue on synchronized head turn
+
+  // Thermal Core Schematic
+  [2.0, 6.0, 10.0, 15.0].forEach((dt, i) => {
+    teletypeTicks(atScene('core_schematic', dt), 10, .04, .045);
+    tone(atScene('core_schematic', dt), i === 3 ? 311.1 : 523.25, .45, .055, 'sine', .45);
+  });
+
+  // Chapter 6 — The Father
+  noiseBurst(atScene('ch6_cornered', 1.0), .05, .14, 2800, 2.2); // metallic rifle bolt brace
+  footstep(atScene('ch6_cornered', 2.0), .14);
+  footstep(atScene('ch6_cornered', 3.4), .14);
+  footstep(atScene('ch6_cornered', 4.8), .10);                   // father hesitates and stops
+  piano(atScene('ch6_exchange', 1.0), 62, 4.8, .085);
+  piano(atScene('ch6_exchange', 9.8), 65, 5.0, .09);
+  piano(atScene('ch6_exchange', 15.4), 64, 5.5, .095);
+  // Complete silence -> dry, heavy cold gunshot flash -> silence -> solemn piano as Larry lifts core
+  gunshot(atScene('ch6_shot', 3.6));
+  piano(atScene('ch6_shot', 7.2), 50, 6.0, .09);
+  tone(atScene('ch6_shot', 8.6), 98, 4.0, .065, 'triangle', .7); // warm amber core hum as Larry picks it up
+
+  // Chapter 7 — The Change (human heartbeat flattening into cold telemetry pulse)
+  heartbeat(atScene('ch7_numbing', 1.8), .16);
+  heartbeat(atScene('ch7_numbing', 3.6), .12);
+  for (let i = 0; i < 5; i++) tone(atScene('ch7_numbing', 6.2 + i * 2.4), 293.66, .35, .055 * (1 - i * .15), 'sine', .55);
+
+  // Chapter 8 — The Architects
+  monolithHorn(atScene('ch8_architects', 1.2), 7.5, 43.65, .20);
+  monolithHorn(atScene('ch8_architects', 9.5), 7.0, 55.0,  .17);
+  glassChime(atScene('ch8_architects', 10.0), 164.8, 6.5, .065);
+
+  // Chapter 9 — The Long Descent, Revelation & Security Breach
+  // Collapsing debris + low-O2 soft pulses + massive blast gate opening
+  [4.5, 8.2, 11.5].forEach(dt => tone(atScene('ch9_descent', dt), 740, .14, .04, 'sine', .25)); // low O2 blip
+  subImpact(atScene('ch9_descent', 12.0), 105, 24, 2.2, .38);
+  noiseBurst(atScene('ch9_descent', 12.0), 1.8, .26, 290, .7, 'lowpass'); // collapsing rock/concrete
+  subImpact(atScene('ch9_descent', 17.5), 88, 28, 2.0, .32);              // heavy containment gate unsealing
+  noiseBurst(atScene('ch9_descent', 17.6), 2.2, .16, 480, 1.2);
+  glassChime(atScene('ch9_chamber', 7.5), 293.66, 4.5, .08);              // planetary interface ignites
+  // 4-Layer Planetary Hologram Reveal
+  [1.8, 7.4, 13.4, 19.4].forEach((dt, i) => {
+    const notes = [293.66, 349.23, 440, 587.33];
+    glassChime(atScene('ch9_revelation', dt), notes[i], 4.8, .085);
+    subImpact(atScene('ch9_revelation', dt), 75, 34, 1.4, .18);
+  });
+  piano(atScene('ch9_history', 1.5), 50, 5.0, .095);
+  piano(atScene('ch9_history', 7.5), 53, 5.0, .09);
+  piano(atScene('ch9_history', 14.0), 57, 5.0, .09);
+  glassChime(atScene('ch9_observer', 1.0), 523.25, 2.6, .075);
+  glassChime(atScene('ch9_observer', 1.45), 659.25, 3.0, .06);
+  // CORE SECURITY BREACH — muted dead-oxide klaxon + heavy lockdown slam + vault opening
+  subImpact(atScene('ch9_breach', .05), 130, 26, 1.4, .46);
+  for (let i = 0; i < 5; i++) {
+    tone(atScene('ch9_breach', .18 + i * 1.45), 196, .42, .14, 'sawtooth', .35);
+    tone(atScene('ch9_breach', .55 + i * 1.45), 146.8, .38, .12, 'triangle', .35);
+  }
+  subImpact(atScene('ch9_breach', 8.5), 82, 26, 2.6, .36);                // central Architect Core vault opens
+
+  // Chapter 10 — The Ending
+  monolithHorn(atScene('ch10_activation', 2.0), 8.5, 49, .18);
+  glassChime(atScene('ch10_activation', 4.2), 293.66, 7.5, .075);
+  glassChime(atScene('ch10_architects', 2.6), 220.0, 6.5, .065);
+  // Quiet D-minor felt-piano progression during Larry's final monologue
+  [[1.4,62],[4.6,65],[8.8,64],[12.4,60],[16.6,57],[20.2,62]].forEach(([dt, m]) => piano(atScene('ch10_monologue', dt), m, 4.8, .10));
+
+  // Finale: very quiet lonely piano motif + distorted heartbeat gradually slowing and fading into pure black
+  const motif = [
+    [1.0, 62, .10], [2.8, 65, .09], [4.7, 64, .09], [6.6, 57, .085],
+    [9.4, 62, .09], [11.3, 65, .08], [13.2, 64, .078], [15.2, 60, .072],
+    [17.8, 50, .085], [19.8, 57, .074], [22.0, 62, .065], [24.2, 64, .05]
+  ];
+  motif.forEach(([dt, m, v]) => piano(atScene('ch10_finale', dt), m, 5.2, v));
+  let ht = .7, step = 1.48;
+  while (ht < 24.5) {
+    const fade = clamp(1 - (ht - 16) / 9);
+    heartbeat(atScene('ch10_finale', ht), .25 * fade);
+    ht += step;
+    step += .075; // decelerates smoothly into stillness
+  }
+
+  return nodes;
+}
+
+/* ---------------------------------------------------------------------
+   §7  RENDERER, SUBTITLES, PLAYER CONTROLS & EXPORTS
+   --------------------------------------------------------------------- */
+const canvas = document.getElementById('stage');
+const ctx = canvas.getContext('2d');
+const elFrame = document.getElementById('frame');
+const elGate = document.getElementById('gate');
+const elGateSub = document.getElementById('gateSub');
+const elBegin = document.getElementById('begin');
+const elPlay = document.getElementById('play');
+const elPlayIcon = document.getElementById('playIcon');
+const elPrev = document.getElementById('prevCh');
+const elNext = document.getElementById('nextCh');
+const elTime = document.getElementById('time');
+const elChName = document.getElementById('chName');
+const elScrub = document.getElementById('scrub');
+const elProg = document.getElementById('progress');
+const elHover = document.getElementById('hoverbar');
+const elThumb = document.getElementById('thumb');
+const elTip = document.getElementById('tip');
+const elMarkers = document.getElementById('markers');
+const elChBtn = document.getElementById('chapters');
+const elChMenu = document.getElementById('chapterMenu');
+const elVO = document.getElementById('vo');
+const elCC = document.getElementById('cc');
+const elMute = document.getElementById('mute');
+const elMuteIcon = document.getElementById('muteIcon');
+const elVol = document.getElementById('vol');
+const elSRT = document.getElementById('srt');
+const elWAV = document.getElementById('wav');
+const elREC = document.getElementById('rec');
+const elFS = document.getElementById('fs');
+const elToast = document.getElementById('toast');
+
+const CC_MODES = ['OFF', 'EN', 'EN+AR', 'AR'];
+let ccMode = 2; // default EN+AR
+let voEnabled = true;
+let voVoice = null;
+let lastSpokenIdx = -1;
+let voSpeaking = false;
+let playing = false;
+let curT = 0;
+let lastPerf = 0;
+let muted = false;
+let volume = .85;
+let idleTimer = null;
+let toastTimer = null;
+
+/* ---- Multi-Actor Neural Voice-Over Engine (vo_pack.js + Scene DSP + Auto-Ducking) ---- */
+const voBufferCache = new Map();
+let activeVoNode = null;
+let voRevBuf = null;
+let voDistCurve = null;
+
+function ensureVoFX() {
+  if (!audioCtx || voRevBuf) return;
+  const cached = getCachedBuffers(audioCtx);
+  voRevBuf = cached.imp;
+  voDistCurve = cached.curve;
+}
+
+function decodeBase64ToArrayBuffer(b64) {
+  const bin = atob(b64);
+  const len = bin.length;
+  const bytes = new Uint8Array(len);
+  for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+  return bytes.buffer;
+}
+
+async function getVoBuffer(idx) {
+  const pack = window.__FL_VO_PACK;
+  if (!pack || !pack[String(idx)] || !audioCtx) return null;
+  if (voBufferCache.has(idx)) return voBufferCache.get(idx);
+  try {
+    const ab = decodeBase64ToArrayBuffer(pack[String(idx)].b64);
+    const buf = await audioCtx.decodeAudioData(ab);
+    voBufferCache.set(idx, buf);
+    return buf;
+  } catch (e) {
+    return null;
+  }
+}
+
+function setScoreDuck(ducked) {
+  if (!masterGain || !audioCtx || muted) return;
+  const target = ducked ? volume * .46 : volume;
+  masterGain.gain.setTargetAtTime(target, audioCtx.currentTime, .18);
+}
+
+function stopVO() {
+  voSpeaking = false;
+  if (activeVoNode) {
+    try { activeVoNode.stop(); } catch (_) {}
+    try { activeVoNode.disconnect(); } catch (_) {}
+    activeVoNode = null;
+  }
+  if ('speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch (_) {}
+  }
+  setScoreDuck(false);
+}
+
+/** Routes a decoded neural voice clip through scene-specific acoustic DSP */
+function playNeuralBuffer(buf, dsp, idx) {
+  ensureVoFX();
+  const src = audioCtx.createBufferSource();
+  src.buffer = buf;
+
+  const outBus = audioCtx.createGain();
+  outBus.gain.value = muted ? 0 : clamp(volume * 1.18, 0, 1.35);
+  outBus.connect(audioCtx.destination);
+  if (recDest) outBus.connect(recDest); // automatically included in REC .webm!
+
+  const comp = audioCtx.createDynamicsCompressor();
+  comp.threshold.value = -18; comp.knee.value = 14; comp.ratio.value = 4; comp.attack.value = .008; comp.release.value = .18;
+  comp.connect(outBus);
+
+  const sendReverb = (node, amt = .25) => {
+    const rv = audioCtx.createConvolver(); rv.buffer = voRevBuf;
+    const rg = audioCtx.createGain(); rg.gain.value = amt;
+    node.connect(rv); rv.connect(rg); rg.connect(comp);
+  };
+  const sendEcho = (node, delaySec = .28, feedback = .28, wet = .26) => {
+    const dl = audioCtx.createDelay(1.0); dl.delayTime.value = delaySec;
+    const fb = audioCtx.createGain(); fb.gain.value = feedback;
+    const eg = audioCtx.createGain(); eg.gain.value = wet;
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1800;
+    node.connect(dl); dl.connect(lp); lp.connect(fb); fb.connect(dl); lp.connect(eg); eg.connect(comp);
+  };
+
+  let tail = src;
+
+  if (dsp === 'crt') {
+    // Authentic emergency TV broadcast filter + slight analog grit
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 380;
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2850;
+    const sh = audioCtx.createWaveShaper(); sh.curve = voDistCurve;
+    const g  = audioCtx.createGain(); g.gain.value = .88;
+    tail.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(g); tail = g;
+    sendReverb(tail, .16);
+  } else if (dsp === 'radio') {
+    // Shortwave radio transmission bandpass
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 520;
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2250;
+    const sh = audioCtx.createWaveShaper(); sh.curve = voDistCurve;
+    const g  = audioCtx.createGain(); g.gain.value = .92;
+    tail.connect(hp); hp.connect(lp); lp.connect(sh); sh.connect(g); tail = g;
+    sendEcho(tail, .19, .22, .22);
+    sendReverb(tail, .34);
+  } else if (dsp === 'father') {
+    // Haunted, hollow, frozen-air distance
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3200;
+    const ls = audioCtx.createBiquadFilter(); ls.type = 'lowshelf'; ls.frequency.value = 180; ls.gain.value = -3;
+    tail.connect(lp); lp.connect(ls); tail = ls;
+    sendEcho(tail, .36, .30, .28);
+    sendReverb(tail, .48);
+  } else if (dsp === 'memory') {
+    // Ghostly memory echo for finale refrain
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 240;
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
+    const g  = audioCtx.createGain(); g.gain.value = .82;
+    tail.connect(hp); hp.connect(lp); lp.connect(g); tail = g;
+    sendEcho(tail, .44, .34, .32);
+    sendReverb(tail, .72);
+  } else if (dsp === 'breach') {
+    // Cold clinical facility PA with slapback
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 300;
+    const pk = audioCtx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 1900; pk.gain.value = 4; pk.Q.value = 1.4;
+    tail.connect(hp); hp.connect(pk); tail = pk;
+    sendEcho(tail, .21, .28, .30);
+    sendReverb(tail, .42);
+  } else if (dsp === 'system' || dsp === 'chamber') {
+    // Vast obsidian chamber PA / detached AI sheen
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 190;
+    const pk = audioCtx.createBiquadFilter(); pk.type = 'peaking'; pk.frequency.value = 3000; pk.gain.value = 2.5;
+    tail.connect(hp); hp.connect(pk); tail = pk;
+    sendReverb(tail, dsp === 'chamber' ? .55 : .38);
+  } else if (dsp === 'hollow') {
+    // Emotionally drained, cooler & slightly thinner
+    const ls = audioCtx.createBiquadFilter(); ls.type = 'lowshelf'; ls.frequency.value = 170; ls.gain.value = -4.5;
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4200;
+    tail.connect(ls); ls.connect(lp); tail = lp;
+    sendReverb(tail, .38);
+  } else if (dsp === 'vast') {
+    // Deep subterranean Architects cavern
+    const ls = audioCtx.createBiquadFilter(); ls.type = 'lowshelf'; ls.frequency.value = 160; ls.gain.value = 3;
+    tail.connect(ls); tail = ls;
+    sendReverb(tail, .62);
+  } else if (dsp === 'finale') {
+    // Intimate whisper dissolving into infinite dark hall
+    const ls = audioCtx.createBiquadFilter(); ls.type = 'lowshelf'; ls.frequency.value = 180; ls.gain.value = 2.5;
+    tail.connect(ls); tail = ls;
+    sendReverb(tail, .68);
+  } else {
+    // Warm literary narrator / intimate / cold / bunker / clinical
+    const ls = audioCtx.createBiquadFilter(); ls.type = 'lowshelf'; ls.frequency.value = 155;
+    ls.gain.value = (dsp === 'intimate' || dsp === 'narrator') ? 3.5 : (dsp === 'cold' ? -1.5 : 1.5);
+    const rvAmt = dsp === 'cold' ? .32 : dsp === 'bunker' ? .28 : dsp === 'intimate' ? .14 : dsp === 'clinical' ? .10 : .20;
+    tail.connect(ls); tail = ls;
+    sendReverb(tail, rvAmt);
+  }
+
+  tail.connect(comp);
+  voSpeaking = true;
+  setScoreDuck(true);
+  activeVoNode = src;
+  src.onended = () => {
+    if (activeVoNode === src) { activeVoNode = null; voSpeaking = false; setScoreDuck(false); }
+  };
+  src.start();
+}
+
+/* ---- Browser Speech Fallback (only used if vo_pack.js is absent) ---- */
+const PREFERRED_MALE_VOICES = [
+  'andrew online (natural)', 'brian online (natural)', 'christopher online (natural)',
+  'ryan online (natural)', 'steffan online (natural)', 'guy online (natural)',
+  'eric online (natural)', 'davis online (natural)', 'google uk english male',
+  'microsoft george', 'microsoft david', 'microsoft mark', 'daniel', 'alex'
+];
+function pickBestMaleVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const voices = window.speechSynthesis.getVoices();
+  if (!voices || !voices.length) return null;
+  const enVoices = voices.filter(v => /^en/i.test(v.lang));
+  const pool = enVoices.length ? enVoices : voices;
+  for (const pref of PREFERRED_MALE_VOICES) {
+    const hit = pool.find(v => v.name.toLowerCase().includes(pref));
+    if (hit) return hit;
+  }
+  return pool.find(v => /male|david|mark|george|ryan|guy|andrew|brian|christopher|daniel/i.test(v.name)) || pool[0] || null;
+}
+if ('speechSynthesis' in window) {
+  voVoice = pickBestMaleVoice();
+  window.speechSynthesis.onvoiceschanged = () => { voVoice = pickBestMaleVoice(); };
+}
+
+function speakCue(sub, idx) {
+  if (!voEnabled || muted) return;
+  const text = (sub.en || '').replace(/[“”«»]/g, '').trim();
+  if (!text || /^silence\.?$/i.test(text)) return;
+
+  // Prefer studio multi-actor neural pack when loaded!
+  if (window.__FL_VO_PACK && window.__FL_VO_PACK[String(idx)]) {
+    const meta = window.__FL_VO_PACK[String(idx)];
+    stopVO();
+    ensureAudio().then(() => getVoBuffer(idx)).then(buf => {
+      if (!buf || !playing || !voEnabled || muted || lastSpokenIdx !== idx) return;
+      playNeuralBuffer(buf, meta.dsp, idx);
+    });
+    return;
+  }
+
+  // Fallback to browser TTS
+  if (!('speechSynthesis' in window)) return;
+  if (!voVoice) voVoice = pickBestMaleVoice();
+  try { window.speechSynthesis.cancel(); } catch (_) {}
+  const u = new SpeechSynthesisUtterance(text);
+  if (voVoice) u.voice = voVoice;
+  u.lang = (voVoice && voVoice.lang) ? voVoice.lang : 'en-US';
+  u.volume = clamp(volume, 0, 1);
+  const dur = Math.max(2.5, sub.t1 - sub.t0);
+  const words = text.split(/\s+/).length;
+  const neededRate = clamp((words / (dur * 2.35)), .76, 1.02);
+  u.rate = sub.style === 'sys' ? Math.max(.88, neededRate) : sub.style === 'dlg' ? Math.max(.79, neededRate) : Math.max(.84, neededRate);
+  u.pitch = sub.style === 'sys' ? .76 : sub.style === 'dlg' ? .80 : .84;
+  u.onstart = () => { voSpeaking = true; setScoreDuck(true); };
+  u.onend = u.onerror = () => { voSpeaking = false; setScoreDuck(false); };
+  window.speechSynthesis.speak(u);
+}
+
+function syncVO(t) {
+  if (!playing || !voEnabled || muted) return;
+  let idx = -1;
+  for (let i = 0; i < SUBS.length; i++) {
+    if (t >= SUBS[i].t0 && t <= SUBS[i].t1) { idx = i; break; }
+  }
+  if (idx !== -1 && idx !== lastSpokenIdx) {
+    lastSpokenIdx = idx;
+    if (t - SUBS[idx].t0 < 2.2) speakCue(SUBS[idx], idx);
+  }
+}
+
+// Live Web Audio state
+let audioCtx = null;
+let masterGain = null;
+let recDest = null;
+let activeNodes = [];
+let mediaRec = null;
+let recChunks = [];
+
+function fmtTime(sec) {
+  const s = Math.max(0, Math.floor(sec));
+  const m = Math.floor(s / 60), r = s % 60;
+  return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+}
+function fmtSRT(sec) {
+  const ms = Math.max(0, Math.round(sec * 1000));
+  const h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000), f = ms % 1000;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')},${String(f).padStart(3, '0')}`;
+}
+function toast(msg, ms = 3200) {
+  elToast.textContent = msg;
+  elToast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => elToast.classList.remove('show'), ms);
+}
+
+function ensureAudio() {
+  if (!audioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    audioCtx = new AC();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = muted ? 0 : volume;
+    masterGain.connect(audioCtx.destination);
+    if (audioCtx.createMediaStreamDestination) {
+      recDest = audioCtx.createMediaStreamDestination();
+      masterGain.connect(recDest);
+    }
+  }
+  return audioCtx.state === 'suspended' ? audioCtx.resume() : Promise.resolve();
+}
+function stopAudioNodes() {
+  for (const n of activeNodes) {
+    try { if (typeof n.stop === 'function') n.stop(); } catch (_) {}
+    try { n.disconnect(); } catch (_) {}
+  }
+  activeNodes = [];
+}
+let audioToken = 0;
+function startAudioAt(t) {
+  const tok = ++audioToken;
+  stopAudioNodes();
+  ensureAudio().then(() => {
+    if (tok !== audioToken || !playing) return;
+    activeNodes = scheduleScore(audioCtx, masterGain, audioCtx.currentTime + .03, t);
+  }).catch(err => toast('Audio error: ' + err.message, 4000));
+}
+
+/* ---- Subtitle & Chapter Slate Drawing ---- */
+function drawChapterSlate(c, t) {
+  const ch = getChapterAt(t);
+  const dt = t - ch.t0;
+  if (ch.index === 0 && dt < 2) return; // keep opening dusk clean
+  const a = win(dt, .4, 5.2, .9, 1.2);
+  if (a <= 0) return;
+  c.save();
+  dtext(c, `${ch.num}  —  ${ch.en}`, 96, 78, { size: 13, fam: F.mono, weight: 400, color: PAL.frost, track: 4, align: 'left', alpha: .72 * a });
+  c.fillStyle = rgba(PAL.ash, .25 * a); c.fillRect(96, 98, 220 * a, 1);
+  c.restore();
+}
+
+function drawSubtitles(c, t) {
+  if (ccMode === 0) return;
+  let active = null;
+  for (let i = 0; i < SUBS.length; i++) {
+    if (t >= SUBS[i].t0 && t <= SUBS[i].t1) { active = SUBS[i]; break; }
+  }
+  if (!active) return;
+  const a = win(t, active.t0, active.t1, .35, .45);
+  if (a <= 0) return;
+  const showEn = ccMode === 1 || ccMode === 2;
+  const showAr = ccMode === 2 || ccMode === 3;
+  const isSys = active.style === 'sys', isDlg = active.style === 'dlg';
+
+  c.save();
+  const enLines = showEn ? (() => { c.font = font(25, isSys ? F.mono : F.ui, isSys ? 400 : 300); return wrapLines(c, active.en, 1340); })() : [];
+  const arLines = showAr ? (() => { c.font = font(24, F.ar, 400); return wrapLines(c, active.ar, 1340); })() : [];
+  const lineH = 34;
+  const totalH = (enLines.length + arLines.length) * lineH + (showEn && showAr ? 8 : 0);
+  const baseY = H - 102 - totalH;
+
+  // Restrained soft dark scrim behind subtitle lines for crisp legibility on bright frost/whiteout
+  const gr = c.createLinearGradient(0, baseY - 26, 0, baseY + totalH + 30);
+  gr.addColorStop(0, 'rgba(4,5,6,0)'); gr.addColorStop(.3, `rgba(4,5,6,${.52 * a})`);
+  gr.addColorStop(.7, `rgba(4,5,6,${.52 * a})`); gr.addColorStop(1, 'rgba(4,5,6,0)');
+  c.fillStyle = gr; c.fillRect(160, baseY - 26, W - 320, totalH + 56);
+
+  let y = baseY + 14;
+  if (showEn) {
+    c.font = font(25, isSys ? F.mono : F.ui, isSys ? 400 : 300, isDlg ? 'italic' : 'normal');
+    c.fillStyle = rgba(isSys ? PAL.amber : PAL.bone, .94 * a);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 8;
+    for (const line of enLines) { c.fillText(line, W / 2, y); y += lineH; }
+    if (showAr) y += 6;
+  }
+  if (showAr) {
+    c.font = font(24, F.ar, 400);
+    c.fillStyle = rgba(PAL.ash, .88 * a);
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.direction = 'rtl';
+    c.shadowColor = 'rgba(0,0,0,.85)'; c.shadowBlur = 8;
+    for (const line of arLines) { c.fillText(line, W / 2, y); y += lineH; }
+    c.direction = 'ltr';
+  }
+  c.restore();
+}
+
+function renderFrame(t) {
+  const sc = getSceneAt(t);
+  const lt = clamp((t - sc.t0) * sc.pace, 0, sc.d);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const fn = DRAW[sc.id];
+  if (fn) fn(ctx, lt, sc.d); else fill(ctx, '#000');
+  // Scene fade in / fade out (in paced local seconds)
+  let blackA = 0;
+  if (sc.fi > 0 && lt < sc.fi) blackA = Math.max(blackA, 1 - ss(0, sc.fi, lt));
+  if (sc.fo > 0 && lt > sc.d - sc.fo) blackA = Math.max(blackA, ss(sc.d - sc.fo, sc.d, lt));
+  if (blackA > 0) { ctx.fillStyle = `rgba(0,0,0,${blackA})`; ctx.fillRect(0, 0, W, H); }
+  postFX(ctx, t, { vig: sc.vig, grain: sc.grain, scan: sc.scan });
+  drawChapterSlate(ctx, t);
+  drawSubtitles(ctx, t);
+  ctx.restore();
+}
+
+function updateHUD() {
+  const pct = (curT / TOTAL_DUR) * 100;
+  elProg.style.width = `${pct}%`;
+  elThumb.style.left = `${pct}%`;
+  elTime.textContent = `${fmtTime(curT)} / ${fmtTime(TOTAL_DUR)}`;
+  const ch = getChapterAt(curT);
+  elChName.textContent = `${ch.num} · ${ch.en}`;
+  elPlayIcon.setAttribute('d', playing ? 'M3 2h3.5v12H3zM9.5 2H13v12H9.5z' : 'M4 2l10 6-10 6z');
+  const items = elChMenu.children;
+  for (let i = 0; i < items.length; i++) items[i].classList.toggle('cur', i === ch.index);
+}
+
+function setPlay(state) {
+  if (state === playing) return;
+  playing = state;
+  if (playing) {
+    elGate.classList.add('gone');
+    if (curT >= TOTAL_DUR - .05) curT = 0;
+    lastPerf = performance.now();
+    lastSpokenIdx = -1;
+    startAudioAt(curT);
+    if (voEnabled) {
+      if (window.__FL_VO_PACK) toast('Neural Voice Cast Ready (5 Actors · Scene DSP)', 2800);
+      else { if (!voVoice) voVoice = pickBestMaleVoice(); if (voVoice) toast(`VO Narrator: ${voVoice.name}`, 2400); }
+    }
+    bumpIdle();
+  } else {
+    stopAudioNodes();
+    stopVO();
+    elFrame.classList.remove('idle');
+    clearTimeout(idleTimer);
+  }
+  updateHUD();
+}
+
+function seek(t) {
+  curT = clamp(t, 0, TOTAL_DUR);
+  lastSpokenIdx = -1;
+  stopVO();
+  renderFrame(curT);
+  if (playing) startAudioAt(curT);
+  updateHUD();
+}
+
+function jumpChapter(delta) {
+  const cur = getChapterAt(curT).index;
+  const ch = CHAPTERS[cur];
+  let nextIdx = cur + delta;
+  if (delta < 0 && curT - ch.t0 > 2.5) nextIdx = cur;
+  nextIdx = clamp(nextIdx, 0, CHAPTERS.length - 1);
+  seek(CHAPTERS[nextIdx].t0);
+}
+
+function bumpIdle() {
+  elFrame.classList.remove('idle');
+  clearTimeout(idleTimer);
+  if (playing && !elChMenu.classList.contains('open')) {
+    idleTimer = setTimeout(() => elFrame.classList.add('idle'), 3000);
+  }
+}
+
+/* ---- Build Markers & Chapter Drawer ---- */
+function buildUI() {
+  elGateSub.textContent = `12 chapters · ${fmtTime(TOTAL_DUR)} · procedural score · zero external assets`;
+  CHAPTERS.forEach(ch => {
+    const mkEl = document.createElement('div');
+    mkEl.className = 'mk' + (ch.minor ? ' minor' : '');
+    mkEl.style.left = `${(ch.t0 / TOTAL_DUR) * 100}%`;
+    elMarkers.appendChild(mkEl);
+
+    const row = document.createElement('div');
+    row.innerHTML = `<span class="n">${ch.num}</span><span class="t">${ch.en}</span><span class="ar">${ch.ar}</span><span class="tm">${fmtTime(ch.t0)}</span>`;
+    row.onclick = () => { seek(ch.t0); elChMenu.classList.remove('open'); };
+    elChMenu.appendChild(row);
+  });
+}
+
+/* ---- Exports: SRT, Offline WAV, Real-Time WebM ---- */
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function exportSRT() {
+  const mode = ccMode === 0 ? 2 : ccMode;
+  const blocks = SUBS.map((s, i) => {
+    const lines = [];
+    if (mode === 1 || mode === 2) lines.push(s.en);
+    if (mode === 2 || mode === 3) lines.push(s.ar);
+    return `${i + 1}\r\n${fmtSRT(s.t0)} --> ${fmtSRT(s.t1)}\r\n${lines.join('\r\n')}\r\n`;
+  });
+  downloadBlob(new Blob(['\uFEFF' + blocks.join('\r\n')], { type: 'text/plain;charset=utf-8' }), 'Frozen_Legacy.srt');
+  toast('Exported Frozen_Legacy.srt');
+}
+
+function encodeWAV(audioBuffer) {
+  const nCh = audioBuffer.numberOfChannels, sr = audioBuffer.sampleRate, len = audioBuffer.length;
+  const bytes = len * nCh * 2, buf = new ArrayBuffer(44 + bytes), v = new DataView(buf);
+  const ws = (off, str) => { for (let i = 0; i < str.length; i++) v.setUint8(off + i, str.charCodeAt(i)); };
+  ws(0, 'RIFF'); v.setUint32(4, 36 + bytes, true); ws(8, 'WAVE'); ws(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, nCh, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * nCh * 2, true); v.setUint16(32, nCh * 2, true); v.setUint16(34, 16, true);
+  ws(36, 'data'); v.setUint32(40, bytes, true);
+  const chs = []; for (let c = 0; c < nCh; c++) chs.push(audioBuffer.getChannelData(c));
+  let pos = 44;
+  for (let i = 0; i < len; i++) {
+    for (let c = 0; c < nCh; c++) {
+      const s = clamp(chs[c][i], -1, 1);
+      v.setInt16(pos, s < 0 ? s * 0x8000 : s * 0x7FFF, true); pos += 2;
+    }
+  }
+  return new Blob([buf], { type: 'audio/wav' });
+}
+
+async function exportWAV() {
+  toast('Rendering procedural score offline… please wait', 12000);
+  try {
+    const sr = 44100;
+    const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const off = new OAC(2, Math.ceil(TOTAL_DUR * sr), sr);
+    const g = off.createGain(); g.gain.value = .9; g.connect(off.destination);
+    scheduleScore(off, g, 0, 0);
+    const rendered = await off.startRendering();
+    downloadBlob(encodeWAV(rendered), 'Frozen_Legacy_Score.wav');
+    toast('Exported Frozen_Legacy_Score.wav (16-bit PCM)');
+  } catch (err) {
+    toast('WAV render error: ' + err.message, 5000);
+  }
+}
+
+function toggleRecord() {
+  if (mediaRec && mediaRec.state === 'recording') {
+    mediaRec.stop();
+    return;
+  }
+  if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+    toast('MediaRecorder not supported in this browser.', 4000);
+    return;
+  }
+  ensureAudio();
+  const vStream = canvas.captureStream(30);
+  const tracks = [...vStream.getVideoTracks()];
+  if (recDest) tracks.push(...recDest.stream.getAudioTracks());
+  const combined = new MediaStream(tracks);
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(m => MediaRecorder.isTypeSupported(m)) || '';
+  recChunks = [];
+  mediaRec = new MediaRecorder(combined, mime ? { mimeType: mime, videoBitsPerSecond: 8000000 } : { videoBitsPerSecond: 8000000 });
+  mediaRec.ondataavailable = e => { if (e.data && e.data.size > 0) recChunks.push(e.data); };
+  mediaRec.onstop = () => {
+    elFrame.classList.remove('rec');
+    if (recChunks.length) downloadBlob(new Blob(recChunks, { type: 'video/webm' }), 'Frozen_Legacy.webm');
+    toast('Saved Frozen_Legacy.webm');
+    mediaRec = null;
+  };
+  elGate.classList.add('gone');
+  elFrame.classList.add('rec');
+  curT = 0;
+  mediaRec.start(1000);
+  setPlay(true);
+}
+
+/* ---- Event Wiring ---- */
+elBegin.onclick = () => setPlay(true);
+elPlay.onclick = () => setPlay(!playing);
+elPrev.onclick = () => jumpChapter(-1);
+elNext.onclick = () => jumpChapter(1);
+elChBtn.onclick = () => { elChMenu.classList.toggle('open'); bumpIdle(); };
+elVO.onclick = () => {
+  voEnabled = !voEnabled;
+  elVO.textContent = voEnabled ? 'VO · ON' : 'VO · OFF';
+  elVO.classList.toggle('on', voEnabled);
+  if (!voEnabled) stopVO();
+  else { lastSpokenIdx = -1; if (!voVoice) voVoice = pickBestMaleVoice(); toast(voVoice ? `VO ON · ${voVoice.name}` : 'VO ON', 2200); }
+};
+elCC.onclick = () => { ccMode = (ccMode + 1) % CC_MODES.length; elCC.textContent = `CC · ${CC_MODES[ccMode]}`; elCC.classList.toggle('on', ccMode > 0); renderFrame(curT); };
+elMute.onclick = () => {
+  muted = !muted;
+  elMute.classList.toggle('on', !muted);
+  if (muted) stopVO();
+  if (masterGain) masterGain.gain.setTargetAtTime(muted ? 0 : (voSpeaking ? volume * .52 : volume), audioCtx.currentTime, .05);
+  elMuteIcon.setAttribute('d', muted ? 'M2 6h3l4-3v10L5 10H2zM11 5l4 6M15 5l-4 6' : 'M2 6h3l4-3v10L5 10H2zM11 5.5c1.2 1.2 1.2 3.8 0 5M12.8 3.8c2.2 2.2 2.2 6.2 0 8.4');
+};
+elVol.oninput = () => {
+  volume = parseFloat(elVol.value);
+  if (muted && volume > 0) elMute.click();
+  if (masterGain && !muted) masterGain.gain.setTargetAtTime(volume, audioCtx.currentTime, .03);
+};
+elSRT.onclick = exportSRT;
+elWAV.onclick = exportWAV;
+elREC.onclick = toggleRecord;
+elFS.onclick = () => { if (!document.fullscreenElement) elFrame.requestFullscreen().catch(() => {}); else document.exitFullscreen().catch(() => {}); };
+
+let dragging = false;
+function scrubAt(e) {
+  const r = elScrub.getBoundingClientRect();
+  const u = clamp((e.clientX - r.left) / r.width);
+  return u * TOTAL_DUR;
+}
+elScrub.addEventListener('pointerdown', e => { dragging = true; elScrub.setPointerCapture(e.pointerId); seek(scrubAt(e)); });
+elScrub.addEventListener('pointermove', e => {
+  const t = scrubAt(e), pct = (t / TOTAL_DUR) * 100, ch = getChapterAt(t);
+  elHover.style.width = `${pct}%`;
+  elTip.style.left = `${clamp(pct, 6, 94)}%`;
+  elTip.textContent = `${fmtTime(t)}  ·  ${ch.num} ${ch.en}`;
+  if (dragging) seek(t);
+});
+elScrub.addEventListener('pointerup', () => { dragging = false; });
+elFrame.addEventListener('mousemove', bumpIdle);
+canvas.addEventListener('click', () => { if (elChMenu.classList.contains('open')) elChMenu.classList.remove('open'); else if (elGate.classList.contains('gone')) setPlay(!playing); });
+
+window.addEventListener('keydown', e => {
+  if (e.target && e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); setPlay(!playing); }
+  else if (e.code === 'ArrowRight') { e.preventDefault(); seek(curT + 5); }
+  else if (e.code === 'ArrowLeft')  { e.preventDefault(); seek(curT - 5); }
+  else if (e.key === ']') jumpChapter(1);
+  else if (e.key === '[') jumpChapter(-1);
+  else if (e.key === 'm' || e.key === 'M') elMute.click();
+  else if (e.key === 'v' || e.key === 'V') elVO.click();
+  else if (e.key === 'c' || e.key === 'C') elCC.click();
+  else if (e.key === 'k' || e.key === 'K') elChBtn.click();
+  else if (e.key === 'f' || e.key === 'F') elFS.click();
+  else if (e.key === 'r' || e.key === 'R') toggleRecord();
+  else if (e.key === 'Escape' && mediaRec && mediaRec.state === 'recording') mediaRec.stop();
+});
+
+/* ---- Main Animation Loop ---- */
+function tick(now) {
+  if (playing) {
+    const dt = Math.min(.1, (now - lastPerf) / 1000);
+    lastPerf = now;
+    curT += dt;
+    if (curT >= TOTAL_DUR) {
+      curT = TOTAL_DUR;
+      renderFrame(curT);
+      setPlay(false);
+      if (mediaRec && mediaRec.state === 'recording') mediaRec.stop();
+    } else {
+      renderFrame(curT);
+      syncVO(curT);
+      updateHUD();
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---- Boot + Query-Param Inspection Hook (?t=SEC&cc=2&nogate=1) ---- */
+buildAssets();
+buildUI();
+const params = new URLSearchParams(location.search);
+if (params.has('cc')) { ccMode = clamp(parseInt(params.get('cc'), 10) || 0, 0, 3); elCC.textContent = `CC · ${CC_MODES[ccMode]}`; }
+if (params.get('nogate') === '1') { elGate.classList.add('gone'); elFrame.classList.add('idle'); }
+if (params.has('t')) curT = clamp(parseFloat(params.get('t')) || 0, 0, TOTAL_DUR);
+renderFrame(curT);
+updateHUD();
+requestAnimationFrame(tick);
+
+window.__FL = {
+  totalDur: TOTAL_DUR,
+  scenes: SCENES,
+  chapters: CHAPTERS,
+  subs: SUBS,
+  seek,
+  renderAt(t) { curT = clamp(t, 0, TOTAL_DUR); renderFrame(curT); updateHUD(); },
+  setCC(m) { ccMode = clamp(m, 0, 3); elCC.textContent = `CC · ${CC_MODES[ccMode]}`; renderFrame(curT); },
+  hideGate() { elGate.classList.add('gone'); elFrame.classList.add('idle'); }
+};
+</script>
+</body>
+</html>
